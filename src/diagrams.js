@@ -61,6 +61,7 @@ export async function svgToPng(html) {
 }
 
 marked.use({
+  breaks: true,
   extensions: [
     {
       name: 'ins',

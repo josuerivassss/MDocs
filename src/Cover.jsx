@@ -1,20 +1,10 @@
 import { useState } from 'react'
-import { ArrowUp, ArrowDown, Trash2, Type, ImagePlus } from 'lucide-react'
-import { uid, safeImg, coverPos, blockPos, PRESETS } from './store.js'
+import { ArrowUp, ArrowDown, Trash2, Type, ImagePlus, RefreshCw, Bold, Italic, RotateCcw } from 'lucide-react'
+import { uid, safeImg, coverPos, blockPos, coverStyle, FONTS, PRESETS } from './store.js'
 
 const fields = [
   ['institucion', 'Institución'],
   ['tipo', 'Tipo de documento'],
-  ['titulo', 'Título'],
-  ['subtitulo', 'Subtítulo'],
-  ['autores', 'Autores'],
-  ['version', 'Versión'],
-  ['fecha', 'Fecha']
-]
-
-const names = [
-  ['institucion', 'Institución'],
-  ['tipo', 'Tipo'],
   ['titulo', 'Título'],
   ['subtitulo', 'Subtítulo'],
   ['autores', 'Autores'],
@@ -61,14 +51,24 @@ export function CoverSheet({ m, bl, zoom = 1, onMove }) {
     )
   }
   const P = (k) => coverPos(m, k)
+  const sty = (k) => {
+    const s = coverStyle(m, k)
+    return {
+      fontFamily: s.font || undefined,
+      fontSize: s.size ? s.size + 'pt' : undefined,
+      fontWeight: s.bold ? 700 : 400,
+      fontStyle: s.italic ? 'italic' : 'normal',
+      color: s.color || undefined
+    }
+  }
   return (
     <section className='sheet cover'>
-      {box('institucion', P('institucion'), 'cv-inst', {}, m.institucion)}
-      {box('tipo', P('tipo'), 'cv-tipo', {}, m.tipo)}
-      {box('titulo', P('titulo'), 'cv-title', {}, m.titulo)}
-      {box('subtitulo', P('subtitulo'), 'cv-sub', {}, m.subtitulo)}
-      {box('autores', P('autores'), 'cv-foot', {}, m.autores)}
-      {box('version', P('version'), 'cv-foot', {}, 'Versión ' + m.version + ' · ' + m.fecha)}
+      {box('institucion', P('institucion'), 'cv-inst', sty('institucion'), m.institucion)}
+      {box('tipo', P('tipo'), 'cv-tipo', sty('tipo'), m.tipo)}
+      {box('titulo', P('titulo'), 'cv-title', sty('titulo'), m.titulo)}
+      {box('subtitulo', P('subtitulo'), 'cv-sub', sty('subtitulo'), m.subtitulo)}
+      {box('autores', P('autores'), 'cv-foot', sty('autores'), m.autores)}
+      {box('version', P('version'), 'cv-foot', sty('version'), 'Versión ' + m.version + ' · ' + m.fecha)}
       {bl.map((b, i) => {
         if (b.kind !== 'txt' && !safeImg(b.src)) return null
         const p = blockPos(b, i)
@@ -90,8 +90,8 @@ export function CoverSheet({ m, bl, zoom = 1, onMove }) {
   )
 }
 
-const Num = ({ v, on, t }) => (
-  <input type='number' title={t} style={{ width: 64 }} value={v} onChange={(e) => on(Number(e.target.value))} />
+const Num = ({ v, on, t, w = 62 }) => (
+  <input type='number' title={t} style={{ width: w }} value={v} onChange={(e) => on(Number(e.target.value))} />
 )
 
 const preset = (p, v) => {
@@ -100,9 +100,8 @@ const preset = (p, v) => {
   return { x: Math.round(x), y, align: a }
 }
 
-const PosRow = ({ label, p, on, width }) => (
+const PosRow = ({ p, on, width }) => (
   <div className='row'>
-    <b style={{ minWidth: 96 }}>{label}</b>
     <select value='' onChange={(e) => e.target.value && on(preset(p, e.target.value))}>
       <option value=''>Ubicar…</option>
       {Object.keys(PRESETS).map((k) => (
@@ -117,9 +116,35 @@ const PosRow = ({ label, p, on, width }) => (
   </div>
 )
 
+const StyleRow = ({ s, on, reset }) => (
+  <div className='row'>
+    <select title='Fuente' value={s.font} onChange={(e) => on({ font: e.target.value })}>
+      <option value=''>Fuente predeterminada</option>
+      {FONTS.map((f) => (
+        <option key={f} value={f}>
+          {f.split(',')[0]}
+        </option>
+      ))}
+    </select>
+    <Num t='Tamaño en pt (0 = predeterminado)' v={s.size} on={(v) => on({ size: v })} w={56} />
+    <button className={'tg' + (s.bold ? ' on' : '')} title='Negrita' onClick={() => on({ bold: !s.bold })}>
+      <Bold size={14} />
+    </button>
+    <button className={'tg' + (s.italic ? ' on' : '')} title='Cursiva' onClick={() => on({ italic: !s.italic })}>
+      <Italic size={14} />
+    </button>
+    <input type='color' title='Color' value={s.color || '#000000'} onChange={(e) => on({ color: e.target.value })} />
+    <button title='Restablecer estilo' onClick={reset}>
+      <RotateCcw size={14} />
+    </button>
+  </div>
+)
+
 export function CoverPanel({ S, m, bl }) {
+  const [tab, setTab] = useState('datos')
   const set = (k, v) => S.meta.set(k, v)
   const setPos = (k, patch) => S.meta.set('pos_' + k, { ...coverPos(m, k), ...patch })
+  const setSty = (k, patch) => S.meta.set('sty_' + k, { ...coverStyle(m, k), ...patch })
   const upd = (i, p) =>
     S.doc.transact(() => {
       S.blocks.delete(i, 1)
@@ -142,72 +167,115 @@ export function CoverPanel({ S, m, bl }) {
       S.blocks.push([{ id: uid(), kind: 'img', src: r.result, w: 120, h: 120, mode: 'free', opacity: 1, z: 1 }])
     r.readAsDataURL(f)
   }
+  const field = (cls, label, k) => (
+    <label className={'fld ' + cls}>
+      <span>{label}</span>
+      <input value={m[k] || ''} onChange={(e) => set(k, e.target.value)} />
+    </label>
+  )
+  const today = () => new Date().toLocaleDateString('en-CA')
   return (
     <div className='cover-panel'>
-      {fields.map(([k, l]) => (
-        <label key={k} className='fld'>
-          <span>{l}</span>
-          <input value={m[k] || ''} onChange={(e) => set(k, e.target.value)} />
-        </label>
-      ))}
-      <label className='fld'>
-        <span>Texto del pie de página</span>
-        <input value={m.pie || ''} onChange={(e) => set('pie', e.target.value)} />
-      </label>
-      <label className='row'>
-        <input type='checkbox' checked={!!m.numeracion} onChange={(e) => set('numeracion', e.target.checked)} />
-        Numeración automática de páginas
-      </label>
-      <b>Posición (también puedes arrastrar cada elemento en la vista previa)</b>
-      {names.map(([k, l]) => (
-        <PosRow key={k} label={l} p={coverPos(m, k)} on={(patch) => setPos(k, patch)} width />
-      ))}
-      <div className='row'>
-        <button title='Agregar bloque de texto' onClick={addText}>
-          <Type size={16} /> Texto
+      <div className='seg'>
+        <button className={tab === 'datos' ? 'on' : ''} onClick={() => setTab('datos')}>
+          Datos
         </button>
-        <label className='btn' title='Subir imagen (máximo 1 MB)'>
-          <ImagePlus size={16} /> Imagen
-          <input type='file' accept='image/png,image/jpeg,image/gif' hidden onChange={(e) => addImage(e.target.files[0])} />
-        </label>
+        <button className={tab === 'estilo' ? 'on' : ''} onClick={() => setTab('estilo')}>
+          Posición y estilo
+        </button>
+        <button className={tab === 'bloques' ? 'on' : ''} onClick={() => setTab('bloques')}>
+          Textos e imágenes
+        </button>
       </div>
-      {bl.map((b, i) => (
-        <div className='blk' key={b.id}>
-          <div className='row'>
-            <b>{b.kind === 'txt' ? 'Texto' : 'Imagen'}</b>
-            <button title='Subir' onClick={() => move(i, -1)}>
-              <ArrowUp size={14} />
-            </button>
-            <button title='Bajar' onClick={() => move(i, 1)}>
-              <ArrowDown size={14} />
-            </button>
-            <button title='Eliminar' onClick={() => S.blocks.delete(i, 1)}>
-              <Trash2 size={14} />
-            </button>
+      {tab === 'datos' && (
+        <>
+          <div className='fgrid'>
+            {field('s6', 'Institución', 'institucion')}
+            {field('s6', 'Título', 'titulo')}
+            {field('s6', 'Subtítulo', 'subtitulo')}
+            {field('s3', 'Tipo de documento', 'tipo')}
+            {field('s3', 'Autores', 'autores')}
+            {field('s2', 'Versión', 'version')}
+            <div className='fld s4'>
+              <span>Fecha</span>
+              <div className='row nogap'>
+                <input value={m.fecha || ''} onChange={(e) => set('fecha', e.target.value)} />
+                <button title='Poner la fecha de hoy' onClick={() => set('fecha', today())}>
+                  <RefreshCw size={14} />
+                </button>
+              </div>
+            </div>
+            {field('s6', 'Texto del pie de página', 'pie')}
           </div>
-          <PosRow label='Posición' p={blockPos(b, i)} on={(patch) => upd(i, { ...patch, mode: 'free' })} width={b.kind === 'txt'} />
-          {b.kind === 'txt' ? (
-            <div className='row'>
-              <input value={b.text} onChange={(e) => upd(i, { text: e.target.value })} />
-              <Num t='Tamaño (px)' v={b.size} on={(v) => upd(i, { size: v })} />
-              <label className='row'>
-                <input type='checkbox' checked={!!b.bold} onChange={(e) => upd(i, { bold: e.target.checked })} />
-                Negrita
-              </label>
+          <label className='row'>
+            <input type='checkbox' checked={!!m.numeracion} onChange={(e) => set('numeracion', e.target.checked)} />
+            Numeración automática de páginas
+          </label>
+        </>
+      )}
+      {tab === 'estilo' && (
+        <>
+          <p className='mu small'>También puedes arrastrar cada elemento directamente en la hoja de portada.</p>
+          {fields.map(([k, l]) => (
+            <div className='el-card' key={k}>
+              <b>{l}</b>
+              <PosRow p={coverPos(m, k)} on={(patch) => setPos(k, patch)} width />
+              <StyleRow s={coverStyle(m, k)} on={(patch) => setSty(k, patch)} reset={() => S.meta.delete('sty_' + k)} />
             </div>
-          ) : (
-            <div className='row'>
-              <Num t='Ancho (px)' v={b.w} on={(v) => upd(i, { w: v })} />
-              <Num t='Alto (px)' v={b.h} on={(v) => upd(i, { h: v })} />
-              <select value={b.z} onChange={(e) => upd(i, { z: Number(e.target.value) })}>
-                <option value={1}>Al frente</option>
-                <option value={-1}>Detrás</option>
-              </select>
-              <input type='range' min='0.1' max='1' step='0.05' value={b.opacity} onChange={(e) => upd(i, { opacity: Number(e.target.value) })} />
+          ))}
+        </>
+      )}
+      {tab === 'bloques' && (
+        <>
+          <div className='row'>
+            <button title='Agregar bloque de texto' onClick={addText}>
+              <Type size={16} /> Texto
+            </button>
+            <label className='btn' title='Subir imagen (máximo 1 MB)'>
+              <ImagePlus size={16} /> Imagen
+              <input type='file' accept='image/png,image/jpeg,image/gif' hidden onChange={(e) => addImage(e.target.files[0])} />
+            </label>
+          </div>
+          {bl.length === 0 && <p className='mu small'>Aún no hay textos ni imágenes adicionales en la portada.</p>}
+          {bl.map((b, i) => (
+            <div className='el-card' key={b.id}>
+              <div className='row'>
+                <b>{b.kind === 'txt' ? 'Texto' : 'Imagen'}</b>
+                <button title='Subir' onClick={() => move(i, -1)}>
+                  <ArrowUp size={14} />
+                </button>
+                <button title='Bajar' onClick={() => move(i, 1)}>
+                  <ArrowDown size={14} />
+                </button>
+                <button title='Eliminar' onClick={() => S.blocks.delete(i, 1)}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+              <PosRow p={blockPos(b, i)} on={(patch) => upd(i, { ...patch, mode: 'free' })} width={b.kind === 'txt'} />
+              {b.kind === 'txt' ? (
+                <div className='row'>
+                  <input value={b.text} onChange={(e) => upd(i, { text: e.target.value })} />
+                  <Num t='Tamaño (px)' v={b.size} on={(v) => upd(i, { size: v })} />
+                  <label className='row'>
+                    <input type='checkbox' checked={!!b.bold} onChange={(e) => upd(i, { bold: e.target.checked })} />
+                    Negrita
+                  </label>
+                </div>
+              ) : (
+                <div className='row'>
+                  <Num t='Ancho (px)' v={b.w} on={(v) => upd(i, { w: v })} />
+                  <Num t='Alto (px)' v={b.h} on={(v) => upd(i, { h: v })} />
+                  <select value={b.z} onChange={(e) => upd(i, { z: Number(e.target.value) })}>
+                    <option value={1}>Al frente</option>
+                    <option value={-1}>Detrás</option>
+                  </select>
+                  <input type='range' min='0.1' max='1' step='0.05' value={b.opacity} onChange={(e) => upd(i, { opacity: Number(e.target.value) })} />
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      ))}
+          ))}
+        </>
+      )}
     </div>
   )
 }

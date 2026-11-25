@@ -24,7 +24,7 @@ import {
   FrameAnchorType,
   TableOfContents
 } from 'docx'
-import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid } from './store.js'
+import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle } from './store.js'
 import { cache, keyOf, isDiagram, ensure, svgToPng } from './diagrams.js'
 
 let ST = cleanStyle({})
@@ -89,10 +89,10 @@ const blk = (t, lv = 0) => {
     return [new Paragraph({ heading: heads[t.depth], children: inl(t.tokens), spacing: { before: 240, after: 120 } })]
   }
   if (t.type === 'paragraph' && t.raw.startsWith('@@TOC@@')) {
-    const title = t.raw.slice(7).trim()
+    const [title, lv] = t.raw.slice(7).trim().split('@@')
     return [
       ...(title ? [new Paragraph({ children: [new TextRun({ text: title, bold: true })] })] : []),
-      new TableOfContents('Contenido', { hyperlink: true, headingStyleRange: '1-4' })
+      new TableOfContents('Contenido', { hyperlink: true, headingStyleRange: '1-' + (Number(lv) || 4) })
     ]
   }
   if (t.type === 'paragraph') return [new Paragraph({ children: inl(t.tokens), spacing: { after: 120 } })]
@@ -197,17 +197,32 @@ const framed = (text, p, size, o = {}) => {
       height: Math.round(lines * size * 1.4 * 20),
       anchor: { horizontal: FrameAnchorType.PAGE, vertical: FrameAnchorType.PAGE }
     },
-    children: [new TextRun({ text: String(text || ''), size: size * 2, bold: o.bold })]
+    children: [
+      new TextRun({
+        text: String(text || ''),
+        size: size * 2,
+        bold: o.bold,
+        italics: o.italic,
+        color: o.color ? o.color.slice(1) : undefined,
+        font: o.font ? o.font.split(',')[0] : undefined
+      })
+    ]
   })
 }
 
+const baseEl = (m, k, def) => {
+  const s = coverStyle(m, k)
+  const text = k === 'version' ? 'Versión ' + m.version + ' · ' + m.fecha : m[k]
+  return framed(text, coverPos(m, k), s.size || def, { bold: s.bold, italic: s.italic, color: s.color, font: s.font })
+}
+
 const cover = (m, bl) => [
-  framed(m.institucion, coverPos(m, 'institucion'), 16, { bold: true }),
-  framed(m.tipo, coverPos(m, 'tipo'), 13),
-  framed(m.titulo, coverPos(m, 'titulo'), ST.sizeTitle, { bold: true }),
-  framed(m.subtitulo, coverPos(m, 'subtitulo'), ST.sizeSub),
-  framed(m.autores, coverPos(m, 'autores'), 11),
-  framed('Versión ' + m.version + ' · ' + m.fecha, coverPos(m, 'version'), 11),
+  baseEl(m, 'institucion', 16),
+  baseEl(m, 'tipo', 13),
+  baseEl(m, 'titulo', ST.sizeTitle),
+  baseEl(m, 'subtitulo', ST.sizeSub),
+  baseEl(m, 'autores', 11),
+  baseEl(m, 'version', 11),
   ...bl.flatMap((b, i) => {
     if (b.kind === 'txt') {
       return [framed(b.text, blockPos(b, i), Math.min(96, Math.max(6, Number(b.size) || 16)), { bold: b.bold })]

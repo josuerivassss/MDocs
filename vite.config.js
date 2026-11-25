@@ -5,7 +5,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const api = (env.VITE_API_URL || '').replace(/\/$/, '')
   const ws = api.replace(/^http/, 'ws')
-  const csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${ws}; object-src 'none'; base-uri 'none'; form-action 'none'`
+  const csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ${api} ${ws}; object-src 'none'; base-uri 'none'; form-action 'none'`
   return {
     base: './',
     plugins: [

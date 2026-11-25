@@ -207,3 +207,56 @@ button.danger { background: #b3261e; color: #fff; border-color: transparent; }
 @keyframes slideIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.cv-title { font-weight: 700; }
+.pane-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 8px; border-bottom: 1px solid var(--bd); background: var(--rb); font-size: 12px; color: var(--mu); }
+.pane-bar .zoom { margin-left: 0; }
+@media print { .pane-bar { display: none !important; } }
+
+.badge.ok { background: #1f8f4e; color: #fff; }
+.badge.off { background: #c0392b; color: #fff; }
+.badge.wait { background: #b7791f; color: #fff; }
+
+.fgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
+.s2 { grid-column: span 2; }
+.s3 { grid-column: span 3; }
+.s4 { grid-column: span 4; }
+.s6 { grid-column: span 6; }
+.fld input, .fld select { width: 100%; min-width: 0; }
+.row.nogap { gap: 4px; flex-wrap: nowrap; }
+.row.nogap input { flex: 1; }
+.small { font-size: 12px; margin: 2px 0; }
+.seg { display: flex; gap: 4px; padding: 3px; background: var(--rb); border: 1px solid var(--bd); border-radius: var(--r); }
+.seg button { flex: 1; justify-content: center; }
+.seg button.on { background: var(--pn); border-color: var(--bd); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); font-weight: 700; }
+.el-card { border: 1px solid var(--bd); border-radius: var(--r); padding: 8px; display: grid; gap: 6px; background: var(--pn); }
+.tg.on { background: var(--hi); border-color: var(--bd); }
+.cover-panel input[type='color'] { width: 30px; height: 26px; padding: 0; }
+
+.dlg-wide { width: min(520px, 94vw); }
+.dlg-form { display: grid; gap: 12px; }
+.dlg .note { background: var(--rb); border: 1px solid var(--bd); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: var(--fg); line-height: 1.45; }
+.dlg .err { color: #c0392b; font-size: 12px; }
+.tp-wrap { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.tp { display: grid; grid-template-columns: repeat(8, 22px); gap: 3px; }
+.tp i { width: 22px; height: 22px; border: 1px solid var(--bd); border-radius: 3px; background: var(--pn); cursor: pointer; transition: background 0.1s; }
+.tp i.on { background: var(--ac); border-color: var(--ac); }
+.tp-in { flex: 1; min-width: 180px; }
+
+.content .toc-t { font-weight: 700; margin: 0 0 6px; }
+.content .toc-r { display: flex; align-items: baseline; gap: 4px; margin: 2px 0; }
+.content .toc-r.l2 { padding-left: 18px; }
+.content .toc-r.l3 { padding-left: 36px; }
+.content .toc-r.l4 { padding-left: 54px; }
+.content .toc-f { flex: 1; border-bottom: 1px dotted currentColor; opacity: 0.6; transform: translateY(-3px); }
+.content .toc-f.dash { border-bottom-style: dashed; }
+.content .toc-f.line { border-bottom-style: solid; }
+.content .toc-f.none { border-bottom: 0; }
+.content .toc-p { float: none; flex: none; }
+
+.toasts .toast.join, .toasts .toast.leave { display: flex; align-items: center; gap: 10px; position: relative; overflow: hidden; min-width: 260px; padding: 10px 14px 12px; font-weight: 600; background: var(--pn); color: var(--fg); border: 1px solid var(--bd); border-left: 1px solid var(--bd); box-shadow: var(--sh); animation: joinIn 0.55s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.toast .t-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex: none; background: var(--tc, #2e9d57); color: #fff; animation: ping 1.4s ease-out 2; }
+.toast .t-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tc, #2e9d57); animation: shrink 3.5s linear forwards; }
+@keyframes joinIn { 0% { opacity: 0; transform: translateX(70px) scale(0.9); } 60% { opacity: 1; transform: translateX(-6px) scale(1.03); } 100% { transform: none; } }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(46, 157, 87, 0.5); } 100% { box-shadow: 0 0 0 14px rgba(46, 157, 87, 0); } }
+@keyframes shrink { from { width: 100%; } to { width: 0; } }

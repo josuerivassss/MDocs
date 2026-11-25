@@ -6,11 +6,11 @@ import { IndexeddbPersistence } from 'y-indexeddb'
 export const FONTS = ['Georgia, serif', 'Times New Roman, serif', 'Arial, sans-serif', 'Calibri, sans-serif', 'Verdana, sans-serif', 'Courier New, monospace']
 
 export const defaults = {
-  institucion: 'Universidad Ejemplo',
+  institucion: 'Nombre de la institución',
   tipo: 'DRS',
-  titulo: 'Sistema de Gestión Académica',
-  subtitulo: 'Documento de Requisitos de Software',
-  autores: 'Equipo de Requisitos',
+  titulo: 'Título del documento',
+  subtitulo: 'Subtítulo del documento',
+  autores: 'Nombre del autor',
   version: '1.0',
   fecha: new Date().toISOString().slice(0, 10),
   pie: 'Documento confidencial',
@@ -174,6 +174,28 @@ export function useDebounced(v, ms) {
   return d
 }
 
+const plain = (t) => hesc(t.split('**').join('').split('`').join('').split('~~').join('').split('++').join('').split('*').join(''))
+
+const LEADERS = { puntos: 'dots', guiones: 'dash', linea: 'line', ninguno: 'none' }
+
+function keepBlank(md) {
+  const out = []
+  let fence = false
+  let blanks = 0
+  md.split(NL).forEach((l) => {
+    if (l.startsWith('```')) fence = !fence
+    if (!fence && !l.trim()) {
+      blanks++
+      if (blanks === 1) out.push('')
+      else out.push(String.fromCharCode(160), '')
+      return
+    }
+    blanks = 0
+    out.push(l)
+  })
+  return out.join(NL)
+}
+
 export function applyToc(md, native = false) {
   const lines = md.split(NL)
   const heads = []
@@ -181,7 +203,7 @@ export function applyToc(md, native = false) {
   lines.forEach((l) => {
     if (l.startsWith('```')) fence = !fence
     const h = !fence && l.match(/^(#{1,4}) +(.+?) *#*$/)
-    if (h) heads.push({ d: h[1].length, t: h[2] })
+    if (h) heads.push({ d: h[1].length, t: h[2], i: heads.length })
   })
   fence = false
   return lines
@@ -189,12 +211,35 @@ export function applyToc(md, native = false) {
       if (l.startsWith('```')) fence = !fence
       const t = l.trim()
       if (fence || !t.startsWith('[TOC') || !t.endsWith(']')) return l
-      const parts = t.slice(4, -1).replace(/^[: ]+/, '').split(',')
-      const title = parts[0].trim()
-      const pages = parts.slice(1).some((p) => p.trim().toLowerCase().startsWith('p'))
-      if (native && pages) return NL + '@@TOC@@' + title + NL
-      const items = heads.map((h, i) => '  '.repeat(h.d - 1) + '- ' + h.t + (pages ? ' ‹p' + i + '›' : ''))
-      return NL + (title ? '**' + title + '**' + NL + NL : '') + items.join(NL) + NL
+      const o = { title: '', pages: false, leader: 'dots', levels: 4 }
+      t.slice(4, -1)
+        .replace(/^[: ]+/, '')
+        .split(',')
+        .forEach((raw, i) => {
+          const p = raw.trim()
+          const low = p.toLowerCase()
+          const eq = p.indexOf('=')
+          if (eq > 0) {
+            const k = low.slice(0, eq).trim()
+            const v = low.slice(eq + 1).trim()
+            if (k.startsWith('relleno') && LEADERS[v]) o.leader = LEADERS[v]
+            if (k.startsWith('nivel') && Number(v) >= 1 && Number(v) <= 4) o.levels = Number(v)
+          } else if (['páginas', 'paginas', 'página', 'pagina'].includes(low)) o.pages = true
+          else if (p && i === 0) o.title = p
+        })
+      const list = heads.filter((h) => h.d <= o.levels)
+      if (native) {
+        if (o.pages) return NL + '@@TOC@@' + o.title + '@@' + o.levels + NL
+        const items = list.map((h) => '  '.repeat(h.d - 1) + '- ' + h.t)
+        return NL + (o.title ? '**' + o.title + '**' + NL + NL : '') + items.join(NL) + NL
+      }
+      const rows = list.map(
+        (h) =>
+          "<div class='toc-r l" + h.d + "'><span>" + plain(h.t) + '</span>' +
+          (o.pages ? "<span class='toc-f " + o.leader + "'></span><span class='toc-p'>‹p" + h.i + '›</span>' : '') +
+          '</div>'
+      )
+      return NL + (o.title ? "<div class='toc-t'>" + hesc(o.title) + '</div>' : '') + NL + rows.join(NL) + NL
     })
     .join(NL)
 }
@@ -267,7 +312,7 @@ export function prepare(md, vars, native = false) {
     return ''
   })
   const all = { ...vars, ...defs }
-  return { md: applyToc(applyVars(body, all), native), vars: all }
+  return { md: applyToc(keepBlank(applyVars(body, all)), native), vars: all }
 }
 
 export const COVER_DEFAULTS = {
@@ -310,4 +355,18 @@ export const blockPos = (b, i) => {
     }
   }
   return { x: num(b.x, 96, -816, 816), y: num(b.y, 440 + i * 50, 0, 1056), w: num(b.w, 624, 40, 816), align: al(b.align) }
+}
+
+export const COVER_BOLD = { institucion: true, titulo: true }
+
+export const coverStyle = (m, k) => {
+  const o = m['sty_' + k]
+  const s = o && typeof o === 'object' ? o : {}
+  return {
+    font: FONTS.includes(s.font) ? s.font : '',
+    size: s.size ? num(s.size, 0, 6, 96) : 0,
+    bold: s.bold === undefined ? !!COVER_BOLD[k] : !!s.bold,
+    italic: !!s.italic,
+    color: /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : ''
+  }
 }

@@ -119,22 +119,25 @@ export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
   const sk = JSON.stringify(vars)
 
   useEffect(() => {
-    const need = new Map()
-    marked.walkTokens(marked.lexer(md), (t) => {
-      if (t.type !== 'code' || !isDiagram(t.lang)) return
-      const k = keyOf(t.lang, t.text)
-      if (!cache.has(k)) need.set(k, [t.lang, t.text])
-    })
-    if (!need.size) return
     let dead = false
-    ;(async () => {
-      for (const [l, t] of need.values()) await ensure(l, t)
-      if (!dead) setTick((n) => n + 1)
-    })()
+    const timer = setTimeout(async () => {
+      const need = new Map()
+      marked.walkTokens(marked.lexer(rawMd), (t) => {
+        if (t.type !== 'code' || !isDiagram(t.lang)) return
+        const k = keyOf(t.lang, t.text)
+        if (!cache.has(k)) need.set(k, [t.lang, t.text])
+      })
+      for (const [l, t] of need.values()) {
+        if (dead) return
+        await ensure(l, t)
+      }
+      if (need.size && !dead) setTick((n) => n + 1)
+    }, 250)
     return () => {
       dead = true
+      clearTimeout(timer)
     }
-  }, [md])
+  }, [rawMd])
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -154,7 +157,7 @@ export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
     setPages(
       out.map((p) => ({
         ...p,
-        html: p.html.replace(/‹p([0-9]+)›/g, (a, i) => `<span class='toc-p'>${where[i] ?? ''}</span>`)
+        html: p.html.replace(/‹p([0-9]+)›/g, (a, i) => String(where[i] ?? ''))
       }))
     )
   }, [md, tick, sk])

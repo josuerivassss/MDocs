@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import * as Y from 'yjs'
 import {
   Heading1, Heading2, Heading3, Bold, Italic, List, ListOrdered, Table, Code, Workflow, RectangleHorizontal, RectangleVertical,
   Image as ImageIcon, ListTree, FileText, FileCode, FileDown, Printer, Link2, Sun, Moon, Home as HomeIcon, Plus, Pencil, X,
-  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough
+  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough, Variable, UserPlus, UserMinus
 } from 'lucide-react'
 import { createWorkspace, newDoc, bind, useY, prepare, applyVars, FONTS, loadRooms, saveRooms, getUser, saveUser, NL, highlight, coverPos } from './store.js'
 import { TEMPLATES } from './templates.js'
@@ -11,7 +12,8 @@ import { StylePanel } from './StylePanel.jsx'
 import Preview from './Preview.jsx'
 import Ribbon from './Ribbon.jsx'
 import Home from './Home.jsx'
-import { Window, DialogHost, ask } from './Dialog.jsx'
+import { Window, DialogHost, ask, askCustom } from './Dialog.jsx'
+import { TocDialog, TableDialog, ImageDialog } from './InsertDialogs.jsx'
 import { exportMd, exportHtml, exportDocx } from './export.js'
 
 const logo = import.meta.env.BASE_URL + 'logo.png'
@@ -30,6 +32,20 @@ const Zoom = ({ v, set }) => (
     </button>
   </div>
 )
+
+const useWheelZoom = (ref, set) => {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const f = (e) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      set((v) => Math.min(2.5, Math.max(0.4, +(v + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))))
+    }
+    el.addEventListener('wheel', f, { passive: false })
+    return () => el.removeEventListener('wheel', f)
+  })
+}
 
 const B = (i, t, on, big) => ({ i, t, on, big })
 
@@ -77,6 +93,43 @@ function DocView({ S }) {
     })
   }
 
+  const edRef = useRef()
+  const pvRef = useRef()
+  useWheelZoom(edRef, setZe)
+  useWheelZoom(pvRef, setZp)
+  const rel = useRef(null)
+  const pend = useRef(null)
+  useEffect(() => {
+    const save = () => {
+      const t = ta.current
+      if (!t || document.activeElement !== t) return
+      rel.current = {
+        a: Y.createRelativePositionFromTypeIndex(S.text, t.selectionStart),
+        b: Y.createRelativePositionFromTypeIndex(S.text, t.selectionEnd)
+      }
+    }
+    const remote = (e, tr) => {
+      const t = ta.current
+      if (tr.local || !t || !rel.current || document.activeElement !== t) return
+      const a = Y.createAbsolutePositionFromRelativePosition(rel.current.a, S.doc)
+      const b = Y.createAbsolutePositionFromRelativePosition(rel.current.b, S.doc)
+      if (a && b) pend.current = { a: a.index, b: b.index }
+    }
+    document.addEventListener('selectionchange', save)
+    S.text.observe(remote)
+    return () => {
+      document.removeEventListener('selectionchange', save)
+      S.text.unobserve(remote)
+    }
+  }, [S.text])
+  useLayoutEffect(() => {
+    const t = ta.current
+    if (pend.current && t) {
+      t.setSelectionRange(pend.current.a, pend.current.b)
+      pend.current = null
+    }
+  })
+
   const wrap = (p, post, ph) => {
     const t = ta.current
     const s = t.selectionStart
@@ -90,12 +143,19 @@ function DocView({ S }) {
     })
   }
 
-  const image = async () => {
-    const u = await ask({ title: 'Insertar imagen', text: 'Escribe la URL de la imagen (https://...)', input: true, placeholder: 'https://' })
-    if (!u || !u.startsWith('https://')) return
-    const t = await ask({ title: 'Texto alternativo', text: 'Describe la imagen', input: true })
-    const alt = (t || 'imagen').split('[').join('').split(']').join('')
-    wrap('', '![' + alt + '](' + u + ')', '')
+  const insertToc = async () => {
+    const t = await askCustom((done) => <TocDialog done={done} />)
+    if (t) wrap(NL + t + NL, '', '')
+  }
+
+  const insertTable = async () => {
+    const t = await askCustom((done) => <TableDialog done={done} />)
+    if (t) wrap(NL + t + NL, '', '')
+  }
+
+  const insertImage = async () => {
+    const r = await askCustom((done) => <ImageDialog done={done} room={S.rtc.room} keyStr={S.rtc.key} />)
+    if (r) wrap('', '![' + r.alt + '](' + r.url + ')', '')
   }
 
   const pickTemplate = async (e) => {
@@ -105,7 +165,7 @@ function DocView({ S }) {
     const ok = await ask({ title: 'Aplicar plantilla', text: 'Se reemplazará el contenido actual por la plantilla ' + k + '.', ok: 'Reemplazar', danger: true })
     if (ok) {
       setMd(TEMPLATES[k])
-      S.meta.set('tipo', k)
+      if (k !== 'TUTORIAL') S.meta.set('tipo', k)
     }
   }
 
@@ -161,6 +221,7 @@ function DocView({ S }) {
             node: (
               <select defaultValue="" title="Plantillas" onChange={pickTemplate}>
                 <option value="">Elegir…</option>
+                <option value="TUTORIAL">Tutorial</option>
                 <option value="DRN">DRN</option>
                 <option value="DRU">DRU</option>
                 <option value="DRS">DRS (IEEE 830)</option>
@@ -192,21 +253,22 @@ function DocView({ S }) {
           B(Strikethrough, 'Tachado', () => wrap('~~', '~~'))
         ]
       ],
-      ['Párrafo', [B(Heading1, 'Título 1', () => wrap('# ', '')), B(Heading2, 'Título 2', () => wrap('## ', '')), B(Heading3, 'Título 3', () => wrap('### ', '')), B(List, 'Viñetas', () => wrap('- ', '')), B(ListOrdered, 'Numeración', () => wrap('1. ', ''))]]
+      ['Párrafo', [B(Heading1, 'Título 1', () => wrap('# ', '')), B(Heading2, 'Título 2', () => wrap('## ', '')), B(Heading3, 'Título 3', () => wrap('### ', '')), B(List, 'Viñetas', () => wrap('- ', '')), B(ListOrdered, 'Numeración', () => wrap('1. ', ''))]],
+      ['Insertar', [B(ImageIcon, 'Insertar imagen', insertImage, 1)]]
     ],
     Insertar: [
       [
         'Elementos',
         [
-          B(Table, 'Tabla', () => wrap('\n| Columna 1 | Columna 2 |\n|---|---|\n| ', ' | |\n'), 1),
+          B(Table, 'Tabla', insertTable, 1),
           B(Code, 'Código', () => wrap('\n```\n', '\n```\n'), 1),
-          B(ImageIcon, 'Imagen URL', image, 1),
+          B(ImageIcon, 'Imagen', insertImage, 1),
           B(Workflow, 'Mermaid', () => wrap('\n```mermaid\n', '\n```\n', 'graph TD\n  A[Inicio] --> B[Fin]'), 1),
-          B(ListTree, 'Índice', () => wrap('\n[TOC]\n', '', ''), 1)
+          B(ListTree, 'Índice', insertToc, 1)
         ]
       ],
       ['Página', [B(RectangleHorizontal, 'Horizontal', () => wrap('\n@pagina(horizontal)\n', '', ''), 1), B(RectangleVertical, 'Vertical', () => wrap('\n@pagina(vertical)\n', '', ''), 1)]],
-      ['Variables', [B(Palette, 'Bloque vars', () => wrap('\n```vars\n', '\n```\n', '@var(id, contenido)'), 1)]]
+      ['Variables', [B(Variable, 'Bloque vars', () => wrap('\n```vars\n', '\n```\n', '@var(id, contenido)'), 1)]]
     ],
     Diseño: [
       ['Documento', [B(BookOpen, 'Portada', () => toggle('cover'), 1), B(Palette, 'Estilo y variables', () => toggle('style'), 1)]],
@@ -226,19 +288,23 @@ function DocView({ S }) {
         </div>
       )}
       {panel === 'cover' && (
-        <Window title="Portada" onClose={() => setPanel(null)}>
+        <Window title="Portada" w={640} onClose={() => setPanel(null)}>
           <CoverPanel S={S} m={m} bl={bl} />
         </Window>
       )}
       {panel === 'style' && (
-        <Window title="Estilo y variables" x={140} y={170} onClose={() => setPanel(null)}>
+        <Window title="Estilo y variables" w={580} x={140} y={170} onClose={() => setPanel(null)}>
           <StylePanel S={S} st={st} vars={vars} />
         </Window>
       )}
       <Ribbon model={model} tab={tab} setTab={setTab} />
       <div className="main" ref={main}>
         <section className="left" style={{ width: `calc(${split}% - 4px)` }}>
-          <div className="ed-wrap">
+          <div className="pane-bar">
+            <span>Editor Markdown</span>
+            <Zoom v={ze} set={setZe} />
+          </div>
+          <div className="ed-wrap" ref={edRef}>
             <pre ref={hl} className="hl" aria-hidden="true" style={{ fontSize: 14 * ze + 'px' }} dangerouslySetInnerHTML={{ __html: highlight(md) }} />
             <textarea
               ref={ta}
@@ -257,7 +323,11 @@ function DocView({ S }) {
         </section>
         <div className="resizer" onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={drag} />
         <section className="right">
-          <div className="pv-scroll">
+          <div className="pane-bar">
+            <span>Vista previa</span>
+            <Zoom v={zp} set={setZp} />
+          </div>
+          <div className="pv-scroll" ref={pvRef}>
             <Preview md={pre.md} m={rm} bl={bl} st={rst} zoom={zp} onMove={moveCover} />
           </div>
         </section>
@@ -269,7 +339,7 @@ function DocView({ S }) {
 const Title = ({ theme, setTheme, children }) => (
   <header className="top">
     <img src={logo} alt="" />
-    <b>ReqDocs Studio</b>
+    <b>MDocs</b>
     <span className="sp" />
     {children}
     <button title="Cambiar modo claro u oscuro" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
@@ -291,13 +361,13 @@ function Room({ room, keyStr, user, notify, theme, setTheme }) {
   const [saved, setSaved] = useState(false)
   const seen = useRef(null)
   useEffect(() => {
-    const now = new Map(net.users.map((u) => [u.id, u.name]))
+    const now = new Map(net.users.map((u) => [u.id, u]))
     if (seen.current && net.ready) {
-      now.forEach((n, uid) => {
-        if (!seen.current.has(uid) && uid !== W.rtc.cid) notify(n + ' se unió a la sala', 'success')
+      now.forEach((u, uid) => {
+        if (!seen.current.has(uid) && uid !== W.rtc.cid) notify(u.name + ' se unió a la sala', 'join', u.color)
       })
-      seen.current.forEach((n, uid) => {
-        if (!now.has(uid)) notify(n + ' salió de la sala')
+      seen.current.forEach((u, uid) => {
+        if (!now.has(uid)) notify(u.name + ' salió de la sala', 'leave', u.color)
       })
     }
     if (net.ready) seen.current = now
@@ -307,7 +377,7 @@ function Room({ room, keyStr, user, notify, theme, setTheme }) {
     W.idb.whenSynced.then(() => setSaved(true))
     W.rtc.onChange = (s) => {
       setNet({ ...s })
-      if (s.ready && W.docs.size === 0) newDoc(W, 'Documento 1', TEMPLATES.DRS, 'inicial')
+      if (s.ready && W.docs.size === 0) newDoc(W, 'Documento 1', TEMPLATES.TUTORIAL, 'inicial')
     }
     W.rtc.onGone = () => {
       saveRooms(loadRooms().filter((r) => r.room !== room))
@@ -348,7 +418,7 @@ function Room({ room, keyStr, user, notify, theme, setTheme }) {
         <button title="Volver a mis salas" onClick={() => (location.hash = '')}>
           <HomeIcon size={14} /> Inicio
         </button>
-        <span className="badge" title={net.online ? 'Conectado al servidor' : 'Sin conexión: los cambios se guardan y se fusionan al reconectar'}>
+        <span className={'badge ' + (net.online ? (net.ready ? 'ok' : 'wait') : 'off')} title={net.online ? 'Conectado al servidor' : 'Sin conexión: los cambios se guardan y se fusionan al reconectar'}>
           {net.online ? <Wifi size={14} /> : <WifiOff size={14} />}
           {net.online ? (net.ready ? 'Sincronizado' : (<><span className="spin" /> Conectando</>)) : 'Sin conexión'}
         </span>
@@ -385,7 +455,7 @@ function Room({ room, keyStr, user, notify, theme, setTheme }) {
             )}
           </div>
         ))}
-        <button title="Nuevo documento" onClick={() => setActive(newDoc(W, 'Documento ' + (ids.length + 1), TEMPLATES.DRS))}>
+        <button title="Nuevo documento" onClick={() => setActive(newDoc(W, 'Documento ' + (ids.length + 1), TEMPLATES.TUTORIAL))}>
           <Plus size={14} />
         </button>
       </nav>
@@ -413,7 +483,7 @@ function NameModal({ onDone }) {
         }}
       >
         <img src={logo} alt="" height="40" />
-        <b>Bienvenido a ReqDocs Studio</b>
+        <b>Bienvenido a MDocs</b>
         <label className="fld">
           <span>¿Cómo te llamas?</span>
           <input autoFocus maxLength={24} value={n} onChange={(e) => setN(e.target.value)} />
@@ -445,9 +515,9 @@ export default function App() {
     }
   }, [theme])
 
-  const notify = (text, kind = 'info') => {
+  const notify = (text, kind = 'info', color = '') => {
     const id = Math.random()
-    setToasts((l) => [...l, { id, text, kind }])
+    setToasts((l) => [...l, { id, text, kind, color }])
     setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 3500)
   }
 
@@ -481,8 +551,19 @@ export default function App() {
       )}
       <div className="toasts">
         {toasts.map((x) => (
-          <div key={x.id} className={'toast ' + x.kind}>
-            {x.text}
+          <div key={x.id} className={'toast ' + x.kind} style={x.color ? { '--tc': x.color } : undefined}>
+            {x.kind === 'join' && (
+              <span className="t-ic">
+                <UserPlus size={18} />
+              </span>
+            )}
+            {x.kind === 'leave' && (
+              <span className="t-ic">
+                <UserMinus size={18} />
+              </span>
+            )}
+            <span className="t-tx">{x.text}</span>
+            <span className="t-bar" />
           </div>
         ))}
       </div>
