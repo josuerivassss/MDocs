@@ -18,6 +18,7 @@ DOMPurify.addHook('afterSanitizeAttributes', (n) => {
 
 const CLEAN = {
   ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|#|data:image\/(?:png|jpeg|gif);base64,)/i,
+  ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'width', 'height'],
   FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed']
 }
 

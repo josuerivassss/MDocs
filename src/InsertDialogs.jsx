@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NL } from './store.js'
 import { imageInfo, uploadImage } from './images.js'
+import { parseTemplate } from './docTemplate.js'
 
 const Row = ({ label, children }) => (
   <label className='fld'>
@@ -234,6 +235,109 @@ export function ImageDialog({ done, room, keyStr }) {
           )}
         </button>
       </div>
+    </form>
+  )
+}
+
+const PART_LABELS = {
+  portadaDiseno: ['Diseño de la portada', 'Posición y estilo de cada elemento, y los textos e imágenes adicionales.'],
+  portadaTextos: ['Textos de la portada', 'Institución, tipo, título, subtítulo, autores, versión y fecha.'],
+  estilo: ['Estilo general', 'Fuentes, tamaños, formato de tablas y encabezado de página.'],
+  pie: ['Pie de página y numeración', 'Texto del pie y numeración automática.'],
+  variables: ['Variables', 'Los valores que se usan con @var(nombre).']
+}
+
+const Checks = ({ keys, parts, setParts, extra = {} }) => (
+  <div className='chk-list'>
+    {keys.map((k) => (
+      <label key={k}>
+        <input type='checkbox' checked={!!parts[k]} onChange={(e) => setParts({ ...parts, [k]: e.target.checked })} />
+        <span>
+          <b>{PART_LABELS[k][0]}</b>
+          <small>
+            {PART_LABELS[k][1]} {extra[k] || ''}
+          </small>
+        </span>
+      </label>
+    ))}
+  </div>
+)
+
+export function TemplateExportDialog({ done, info }) {
+  const [parts, setParts] = useState({ portadaDiseno: true, portadaTextos: true, estilo: true, pie: true, variables: false })
+  const [name, setName] = useState('mi-plantilla')
+  const clean = name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'plantilla'
+  const any = Object.values(parts).some(Boolean)
+  const extra = {
+    portadaDiseno: `Ahora tiene ${info.bloques} elemento(s) adicional(es), ${info.imagenes} imagen(es) (se guardan dentro del archivo).`,
+    variables: `Ahora hay ${info.variables}.`
+  }
+  return (
+    <form
+      className='dlg-form'
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (any) done({ parts, name: clean })
+      }}
+    >
+      <div className='dlg-t'>Guardar plantilla de estilo y portada</div>
+      <p className='mu small'>La plantilla no incluye el contenido del documento (texto, tablas ni diagramas), solo lo que elijas aquí.</p>
+      <Checks keys={Object.keys(PART_LABELS)} parts={parts} setParts={setParts} extra={extra} />
+      <Row label='Nombre del archivo'>
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+      </Row>
+      <p className='mu small'>
+        Se descargará como <code>{clean}.mdocs-plantilla.json</code>
+      </p>
+      <Buttons done={done} ok='Guardar' disabled={!any} />
+    </form>
+  )
+}
+
+export function TemplateImportDialog({ done }) {
+  const [tpl, setTpl] = useState(null)
+  const [parts, setParts] = useState({})
+  const [err, setErr] = useState('')
+  const pick = async (f) => {
+    setErr('')
+    setTpl(null)
+    if (!f) return
+    if (f.size > 8e6) return setErr('El archivo supera los 8 MB.')
+    try {
+      const t = parseTemplate(await f.text())
+      setTpl(t)
+      setParts(Object.fromEntries(Object.keys(t).map((k) => [k, k !== 'variables'])))
+    } catch (x) {
+      setErr(x.message)
+    }
+  }
+  const any = Object.values(parts).some(Boolean)
+  const extra = tpl
+    ? {
+        portadaDiseno: `Trae ${tpl.portadaDiseno ? tpl.portadaDiseno.bloques.length : 0} elemento(s) adicional(es).`,
+        variables: `Trae ${tpl.variables ? Object.keys(tpl.variables).length : 0}; reemplazan las actuales.`
+      }
+    : {}
+  return (
+    <form
+      className='dlg-form'
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (tpl && any) done({ tpl, parts })
+      }}
+    >
+      <div className='dlg-t'>Cargar plantilla de estilo y portada</div>
+      <Row label='Archivo de plantilla (.json)'>
+        <input type='file' accept='.json,application/json' onChange={(e) => pick(e.target.files[0])} />
+      </Row>
+      {err && <p className='err'>{err}</p>}
+      {tpl && (
+        <>
+          <p className='mu small'>Elige qué aplicar. Lo seleccionado reemplaza lo actual de este documento; el contenido no se toca.</p>
+          <Checks keys={Object.keys(tpl)} parts={parts} setParts={setParts} extra={extra} />
+        </>
+      )}
+      <Buttons done={done} ok='Aplicar' disabled={!tpl || !any} />
     </form>
   )
 }

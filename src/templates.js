@@ -27,13 +27,13 @@ export const TEMPLATES = {
     '',
     '## Tabla con filas distintas',
     '',
-    '```tabla',
+    'Si una fila tiene menos celdas que el encabezado, ocupa todo el ancho:',
+    '',
     '| Módulo | Estado | Responsable |',
     '| --- | --- | --- |',
     '| Autenticación | Listo | Ana |',
     '| Esta fila ocupa todo el ancho |',
-    '| Reportes | En curso | Luis |',
-    '```'
+    '| Reportes | En curso | Luis |'
   ].join('\n'),
   DRN: `# Documento de Requisitos de Negocio (DRN)
 

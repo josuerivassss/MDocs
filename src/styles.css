@@ -260,3 +260,8 @@ button.danger { background: #b3261e; color: #fff; border-color: transparent; }
 @keyframes joinIn { 0% { opacity: 0; transform: translateX(70px) scale(0.9); } 60% { opacity: 1; transform: translateX(-6px) scale(1.03); } 100% { transform: none; } }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(46, 157, 87, 0.5); } 100% { box-shadow: 0 0 0 14px rgba(46, 157, 87, 0); } }
 @keyframes shrink { from { width: 100%; } to { width: 0; } }
+
+.chk-list { display: grid; gap: 10px; }
+.chk-list label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.chk-list input { margin-top: 3px; }
+.chk-list small { display: block; color: var(--mu); line-height: 1.35; }

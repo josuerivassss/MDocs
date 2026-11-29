@@ -102,7 +102,12 @@ const blk = (t, lv = 0) => {
     const cell = (c, h, z) =>
       new TableCell({
         columnSpan: c.span,
-        children: [new Paragraph({ children: inl(marked.Lexer.lexInline(c.t), h ? { bold: true, color: ST.tbHeadText.slice(1) } : {}) })],
+        children: [
+          new Paragraph({
+            alignment: g.aligns[c.at] ? al[g.aligns[c.at]] : undefined,
+            children: inl(marked.Lexer.lexInline(c.t), h ? { bold: true, color: ST.tbHeadText.slice(1) } : {})
+          })
+        ],
         margins: { top: ST.tbPad * 15, bottom: ST.tbPad * 15, left: 100, right: 100 },
         shading: h || z ? { type: ShadingType.CLEAR, fill: (h ? ST.tbHead : ST.tbZebra).slice(1) } : undefined
       })

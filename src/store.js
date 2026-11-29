@@ -244,33 +244,73 @@ export function applyToc(md, native = false) {
     .join(NL)
 }
 
-const isSep = (r) => r.every((c) => c.length > 0 && !c.replace(/[-: ]/g, ''))
+const SENT = String.fromCharCode(1)
+
+const cut = (l) => {
+  const t = l.trim().split('\\|').join(SENT)
+  const a = t.startsWith('|') ? t.slice(1) : t
+  return (a.endsWith('|') ? a.slice(0, -1) : a).split('|').map((c) => c.split(SENT).join('|').trim())
+}
+
+const isSep = (r) => r.length > 0 && r.every((c) => c.includes('-') && !c.replace(/[-:]/g, ''))
 
 export function parseGrid(text) {
-  const rows = text
-    .split(NL)
-    .filter((l) => l.trim())
-    .map((l) => {
-      const t = l.trim()
-      const a = t.startsWith('|') ? t.slice(1) : t
-      return (a.endsWith('|') ? a.slice(0, -1) : a).split('|').map((c) => c.trim())
-    })
+  const rows = text.split(NL).filter((l) => l.trim()).map(cut)
   const head = rows.length > 1 && isSep(rows[1])
+  const aligns = head ? rows[1].map((c) => (c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : c.startsWith(':') ? 'left' : '')) : []
   const data = head ? [rows[0], ...rows.slice(2)] : rows
   const cols = Math.max(1, ...data.map((r) => r.length))
   const fit = (r) => {
     const base = Math.floor(cols / r.length)
-    return r.map((t, i) => ({ t, span: base + (i === r.length - 1 ? cols - base * r.length : 0) }))
+    let at = 0
+    return r.map((t, i) => {
+      const span = base + (i === r.length - 1 ? cols - base * r.length : 0)
+      const c = { t, span, at }
+      at += span
+      return c
+    })
   }
-  return { head, cols, rows: data.map(fit) }
+  return { head, cols, aligns, rows: data.map(fit) }
 }
 
 export function gridHtml(text, inline) {
   const g = parseGrid(text)
-  const row = (r, tag) => '<tr>' + r.map((c) => '<' + tag + ' colspan=' + c.span + '>' + inline(c.t) + '</' + tag + '>').join('') + '</tr>'
+  const row = (r, tag) =>
+    '<tr>' +
+    r
+      .map((c) => {
+        const a = g.aligns[c.at]
+        return '<' + tag + ' colspan=' + c.span + (a ? ' align=' + a : '') + '>' + inline(c.t) + '</' + tag + '>'
+      })
+      .join('') +
+    '</tr>'
   const head = g.head ? '<thead>' + row(g.rows[0], 'th') + '</thead>' : ''
   const body = g.rows.slice(g.head ? 1 : 0).map((r) => row(r, 'td')).join('')
   return '<table>' + head + '<tbody>' + body + '</tbody></table>'
+}
+
+export function unevenTables(md) {
+  const lines = md.split(NL)
+  const out = []
+  let fence = false
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    if (l.startsWith('```')) fence = !fence
+    const next = lines[i + 1]
+    if (!fence && l.includes('|') && l === l.trimStart() && next !== undefined && next.includes('|') && isSep(cut(next))) {
+      let j = i + 2
+      while (j < lines.length && lines[j].trim() && !/^(#|>|```)/.test(lines[j])) j++
+      const block = lines.slice(i, j)
+      const n = cut(l).length
+      const uneven = block.some((r, k) => k !== 1 && cut(r).length !== n)
+      if (uneven) out.push('```tabla', ...block, '```')
+      else out.push(...block)
+      i = j - 1
+      continue
+    }
+    out.push(l)
+  }
+  return out.join(NL)
 }
 
 const hesc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -312,7 +352,7 @@ export function prepare(md, vars, native = false) {
     return ''
   })
   const all = { ...vars, ...defs }
-  return { md: applyToc(keepBlank(applyVars(body, all)), native), vars: all }
+  return { md: applyToc(keepBlank(unevenTables(applyVars(body, all))), native), vars: all }
 }
 
 export const COVER_DEFAULTS = {

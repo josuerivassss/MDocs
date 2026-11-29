@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as Y from 'yjs'
+import { saveAs } from 'file-saver'
 import {
   Heading1, Heading2, Heading3, Bold, Italic, List, ListOrdered, Table, Code, Workflow, RectangleHorizontal, RectangleVertical,
   Image as ImageIcon, ListTree, FileText, FileCode, FileDown, Printer, Link2, Sun, Moon, Home as HomeIcon, Plus, Pencil, X,
-  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough, Variable, UserPlus, UserMinus
+  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough, Variable, UserPlus, UserMinus, LayoutTemplate, FolderOpen
 } from 'lucide-react'
 import { createWorkspace, newDoc, bind, useY, prepare, applyVars, FONTS, loadRooms, saveRooms, getUser, saveUser, NL, highlight, coverPos } from './store.js'
 import { TEMPLATES } from './templates.js'
@@ -13,7 +14,8 @@ import Preview from './Preview.jsx'
 import Ribbon from './Ribbon.jsx'
 import Home from './Home.jsx'
 import { Window, DialogHost, ask, askCustom } from './Dialog.jsx'
-import { TocDialog, TableDialog, ImageDialog } from './InsertDialogs.jsx'
+import { TocDialog, TableDialog, ImageDialog, TemplateExportDialog, TemplateImportDialog } from './InsertDialogs.jsx'
+import { buildTemplate, applyTemplate, templateInfo } from './docTemplate.js'
 import { exportMd, exportHtml, exportDocx } from './export.js'
 
 const logo = import.meta.env.BASE_URL + 'logo.png'
@@ -49,7 +51,7 @@ const useWheelZoom = (ref, set) => {
 
 const B = (i, t, on, big) => ({ i, t, on, big })
 
-function DocView({ S }) {
+function DocView({ S, notify }) {
   useY(S.text)
   useY(S.meta)
   useY(S.blocks)
@@ -158,6 +160,21 @@ function DocView({ S }) {
     if (r) wrap('', '![' + r.alt + '](' + r.url + ')', '')
   }
 
+  const exportTpl = async () => {
+    const info = templateInfo(S)
+    const r = await askCustom((done) => <TemplateExportDialog done={done} info={info} />)
+    if (!r) return
+    saveAs(new Blob([buildTemplate(S, r.parts)], { type: 'application/json;charset=utf-8' }), r.name + '.mdocs-plantilla.json')
+    notify('Plantilla guardada', 'success')
+  }
+
+  const importTpl = async () => {
+    const r = await askCustom((done) => <TemplateImportDialog done={done} />)
+    if (!r) return
+    applyTemplate(S, r.tpl, r.parts)
+    notify('Plantilla aplicada', 'success')
+  }
+
   const pickTemplate = async (e) => {
     const k = e.target.value
     e.target.value = ''
@@ -229,7 +246,8 @@ function DocView({ S }) {
             )
           }
         ]
-      ]
+      ],
+      ['Estilo y portada', [B(LayoutTemplate, 'Guardar plantilla', exportTpl, 1), B(FolderOpen, 'Cargar plantilla', importTpl, 1)]]
     ],
     Inicio: [
       [
@@ -459,7 +477,7 @@ function Room({ room, keyStr, user, notify, theme, setTheme }) {
           <Plus size={14} />
         </button>
       </nav>
-      {S ? <DocView key={id} S={S} /> : <div className="loader"><span className="spin big" /> Cargando documento…</div>}
+      {S ? <DocView key={id} S={S} notify={notify} /> : <div className="loader"><span className="spin big" /> Cargando documento…</div>}
     </div>
   )
 }
