@@ -22,13 +22,17 @@ import {
   BorderStyle,
   PageOrientation,
   FrameAnchorType,
-  TableOfContents
+  TableOfContents,
+  Tab,
+  TabStopType
 } from 'docx'
-import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle } from './store.js'
+import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle, imgSpec } from './store.js'
+import { loadImage, fitImage, dataUrl } from './remoteImages.js'
 import { cache, keyOf, isDiagram, ensure, svgToPng } from './diagrams.js'
 
 let ST = cleanStyle({})
 let IMGS = new Map()
+let REMOTE = new Map()
 
 const slug = (m) =>
   (m.titulo || 'documento')
@@ -54,14 +58,26 @@ export function exportMd(md, m, vars) {
   saveAs(new Blob([yaml + md], { type: 'text/markdown;charset=utf-8' }), slug(m) + '.md')
 }
 
-export function exportHtml(m, st) {
-  const body = document.querySelector('.sheets').innerHTML
+export async function exportHtml(m, st, ctx = {}) {
+  const root = document.querySelector('.sheets').cloneNode(true)
+  let missing = 0
+  await Promise.all(
+    Array.from(root.querySelectorAll('img')).map(async (im) => {
+      const src = im.getAttribute('src') || ''
+      if (!src.startsWith('https://')) return
+      const r = await loadImage(src, ctx.room, ctx.key)
+      if (r) im.setAttribute('src', dataUrl(r))
+      else missing++
+    })
+  )
+  const body = root.innerHTML
   const v = Object.entries(styleVars(st))
     .map(([k, x]) => `${k}:${x}`)
     .join(';')
   const title = String(m.titulo || 'Documento').replace(/[<>&"]/g, '')
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https:"><title>${title}</title><style>${css}</style></head><body class="standalone"><div class="sheets" style="${v}">${body}</div></body></html>`
   saveAs(new Blob([html], { type: 'text/html;charset=utf-8' }), slug(m) + '.html')
+  return { missing }
 }
 
 const bd = () => {
@@ -74,6 +90,22 @@ const heads = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLeve
 
 const inl = (ts, st = {}) =>
   (ts || []).flatMap((t) => {
+    if (t.type === 'image') {
+      const im = REMOTE.get(t.href)
+      if (!im) return [new TextRun({ text: '[' + dec(t.text || 'imagen') + ']', italics: true, ...st })]
+      return [
+        new ImageRun({
+          type: im.type,
+          data: im.data,
+          transformation: fitImage(im, imgSpec(t.title)),
+          altText: { name: 'imagen', description: dec(t.text || ''), title: dec(t.text || '') }
+        })
+      ]
+    }
+    if (t.type === 'html') {
+      const h = (t.text || t.raw || '').trim().toLowerCase()
+      return /^<br\s*\/?>$/.test(h) ? [new TextRun({ break: 1 })] : []
+    }
     if (t.type === 'strong') return inl(t.tokens, { ...st, bold: true })
     if (t.type === 'em') return inl(t.tokens, { ...st, italics: true })
     if (t.type === 'del') return inl(t.tokens, { ...st, strike: true })
@@ -169,6 +201,7 @@ const blk = (t, lv = 0) => {
       new Paragraph('')
     ]
   }
+  if (t.type === 'html' && /^<br\s*\/?>/i.test(t.raw.trim())) return [new Paragraph('')]
   return []
 }
 
@@ -218,7 +251,12 @@ const framed = (text, p, size, o = {}) => {
 const baseEl = (m, k, def) => {
   const s = coverStyle(m, k)
   const text = k === 'version' ? 'Versión ' + m.version + ' · ' + m.fecha : m[k]
-  return framed(text, coverPos(m, k), s.size || def, { bold: s.bold, italic: s.italic, color: s.color, font: s.font })
+  return framed(text, coverPos(m, k), s.size || def, {
+    bold: s.bold,
+    italic: s.italic,
+    color: s.color,
+    font: s.font || (k === 'titulo' || k === 'subtitulo' ? ST.fontHead : '')
+  })
 }
 
 const cover = (m, bl) => [
@@ -237,8 +275,25 @@ const cover = (m, bl) => [
   })
 ]
 
-export async function exportDocx(md, m, bl, st) {
+export async function exportDocx(md, m, bl, st, ctx = {}) {
   ST = cleanStyle(st)
+  const urls = new Set()
+  const collect = (t) => {
+    if (t.type === 'image' && t.href) urls.add(t.href)
+    if (t.type === 'code' && t.lang === 'tabla') {
+      parseGrid(t.text).rows.forEach((r) => r.forEach((c) => marked.walkTokens(marked.Lexer.lexInline(c.t), collect)))
+    }
+  }
+  marked.walkTokens(marked.lexer(md || ''), collect)
+  REMOTE = new Map()
+  let missing = 0
+  await Promise.all(
+    Array.from(urls).map(async (u) => {
+      const r = await loadImage(u, ctx.room, ctx.key)
+      if (r) REMOTE.set(u, r)
+      else missing++
+    })
+  )
   const found = new Map()
   marked.walkTokens(marked.lexer(md || ''), (t) => {
     if (t.type === 'code' && isDiagram(t.lang)) found.set(keyOf(t.lang, t.text), [t.lang, t.text])
@@ -257,25 +312,25 @@ export async function exportDocx(md, m, bl, st) {
   const fh = ST.fontHead.split(',')[0]
   const margin = { top: 1440, right: 1440, bottom: 1440, left: 1440 }
   const size = (o) => ({ width: 12240, height: 15840, orientation: o === 'h' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT })
-  const foot = () =>
+  const foot = (o) =>
     new Footer({
       children: [
         new Paragraph({
-          alignment: AlignmentType.CENTER,
+          tabStops: [{ type: TabStopType.RIGHT, position: o === 'h' ? 12960 : 9360 }],
           children: [
-            new TextRun(m.pie || ''),
-            ...(m.numeracion ? [new TextRun({ children: [(m.pie ? '  ·  ' : '') + 'Página ', PageNumber.CURRENT] })] : [])
+            new TextRun({ text: m.pie || '', size: 18, color: '4B5563' }),
+            ...(m.numeracion ? [new TextRun({ children: [new Tab(), 'Página ', PageNumber.CURRENT], size: 18, color: '4B5563' })] : [])
           ]
         })
       ]
     })
   const head = () =>
-    new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: ST.header, size: 18 })] })] })
+    new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: ST.header, size: 18, color: '4B5563' })] })] })
   const secs = splitSections(md || '').filter((s) => s.md.trim())
   const content = (secs.length ? secs : [{ o: 'v', md: '' }]).map((s, i) => ({
     properties: { page: { size: size(s.o), margin, ...(i === 0 ? { pageNumbers: { start: 1 } } : {}) } },
     ...(ST.header ? { headers: { default: head() } } : {}),
-    footers: { default: foot() },
+    footers: { default: foot(s.o) },
     children: marked.lexer(s.md).flatMap((t) => blk(t))
   }))
   const hs = [
@@ -297,4 +352,5 @@ export async function exportDocx(md, m, bl, st) {
     sections: [{ properties: { page: { size: size('v'), margin } }, children: cover(m, bl) }, ...content]
   })
   saveAs(await Packer.toBlob(doc), slug(m) + '.docx')
+  return { missing }
 }

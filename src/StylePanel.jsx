@@ -27,6 +27,15 @@ export function StylePanel({ S, st, vars }) {
   }
   return (
     <div className="cover-panel">
+      <button
+        title="Aplica Times New Roman al texto y a los títulos"
+        onClick={() => {
+          set('fontBody', FONTS[0])
+          set('fontHead', FONTS[0])
+        }}
+      >
+        Usar Times New Roman en todo el documento
+      </button>
       {[
         ['fontBody', 'Fuente del texto'],
         ['fontHead', 'Fuente de títulos']

@@ -160,6 +160,37 @@ function DocView({ S, notify }) {
     if (r) wrap('', '![' + r.alt + '](' + r.url + ')', '')
   }
 
+  const ctx = { room: S.rtc.room, key: S.rtc.key }
+  const report = (r) => {
+    if (r && r.missing) notify(r.missing + ' imagen(es) no se pudieron incrustar; se dejó su descripción en su lugar', 'warn')
+  }
+
+  const printPdf = async () => {
+    const mixed = /^@pagina[(]horizontal[)]/m.test(md)
+    const supported = !window.CSS || !CSS.supports || CSS.supports('page', 'auto')
+    if (mixed && !supported) {
+      const go = await ask({
+        title: 'Tu navegador no admite hojas en horizontal en PDF',
+        text: 'Este navegador imprime todas las hojas con la misma orientación. Para conservar las hojas horizontales usa Chrome o Edge, o exporta a Word. ¿Quieres continuar de todos modos?',
+        ok: 'Continuar'
+      })
+      if (!go) return
+    }
+    const pend = Array.from(document.querySelectorAll('.sheets img')).filter((i) => !i.complete)
+    if (pend.length) {
+      const all = Promise.all(
+        pend.map(
+          (i) =>
+            new Promise((r) => {
+              i.onload = i.onerror = r
+            })
+        )
+      )
+      await Promise.race([all, new Promise((r) => setTimeout(r, 6000))])
+    }
+    window.print()
+  }
+
   const exportTpl = async () => {
     const info = templateInfo(S)
     const r = await askCustom((done) => <TemplateExportDialog done={done} info={info} />)
@@ -230,7 +261,7 @@ function DocView({ S, notify }) {
 
   const model = {
     Archivo: [
-      ['Exportar', [B(FileText, 'Markdown', () => exportMd(md, m, vars), 1), B(FileCode, 'HTML', () => exportHtml(rm, rst), 1), B(FileDown, 'Word', () => run('Generando Word…', () => exportDocx(prepare(md, vars, true).md, rm, bl, rst)), 1), B(Printer, 'PDF', () => window.print(), 1)]],
+      ['Exportar', [B(FileText, 'Markdown', () => exportMd(md, m, vars), 1), B(FileCode, 'HTML', () => run('Preparando HTML…', async () => report(await exportHtml(rm, rst, ctx))), 1), B(FileDown, 'Word', () => run('Generando Word…', async () => report(await exportDocx(prepare(md, vars, true).md, rm, bl, rst, ctx))), 1), B(Printer, 'PDF', printPdf, 1)]],
       [
         'Plantillas',
         [

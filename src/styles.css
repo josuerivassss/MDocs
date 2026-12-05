@@ -26,7 +26,7 @@ input, select, textarea { font: inherit; border: 1px solid #d1d5db; border-radiu
 .pv-scroll { flex: 1; overflow: auto; padding: 20px; }
 .sheets { display: flex; flex-direction: column; align-items: center; gap: 20px; width: max-content; min-width: 100%; }
 .sheet { position: relative; isolation: isolate; width: 8.5in; height: 11in; background: #fff; box-shadow: 0 2px 12px #0004; padding: 80px 96px 96px; overflow: hidden; flex: none; color: #111; }
-.content { font: 15px/1.5 Georgia, serif; }
+.content { font: 15px/1.5 'Times New Roman', Times, serif; }
 .content h1 { font-size: 26px; margin: 0 0 12px; }
 .content h2 { font-size: 21px; margin: 18px 0 8px; }
 .content h3 { font-size: 17px; margin: 14px 0 6px; }
@@ -54,19 +54,19 @@ input, select, textarea { font: inherit; border: 1px solid #d1d5db; border-radiu
   .sheet { margin: 0 !important; box-shadow: none !important; break-after: page; page-break-after: always; }
   .sheet:last-child { break-after: auto; page-break-after: auto; }
 }
-.content { font-family: var(--fb, Georgia, serif); font-size: var(--sb, 11pt); line-height: 1.5; }
-.content h1 { font-family: var(--fh, Arial, sans-serif); font-size: var(--s1, 20pt); }
-.content h2 { font-family: var(--fh, Arial, sans-serif); font-size: var(--s2, 15pt); }
-.content h3 { font-family: var(--fh, Arial, sans-serif); font-size: var(--s3, 13pt); }
+.content { font-family: var(--fb, 'Times New Roman', Times, serif); font-size: var(--sb, 11pt); line-height: 1.5; }
+.content h1 { font-family: var(--fh, 'Times New Roman', Times, serif); font-size: var(--s1, 20pt); }
+.content h2 { font-family: var(--fh, 'Times New Roman', Times, serif); font-size: var(--s2, 15pt); }
+.content h3 { font-family: var(--fh, 'Times New Roman', Times, serif); font-size: var(--s3, 13pt); }
 .content table { border: var(--tbw, 1px) solid var(--tbc, #9ca3af); }
 .content th, .content td { border: var(--tbw, 1px) solid var(--tbc, #9ca3af); padding: var(--tbp, 4px) 8px; }
 .content th { background: var(--tbh, #e5e7eb); color: var(--tbt, #111); }
 .content tbody tr:nth-child(even) { background: var(--tbz, #f9fafb); }
 .content .mmd { text-align: center; margin: 0 0 12px; }
 .content .mmd svg { max-width: 100%; height: auto; }
-.sheet { font-family: var(--fb, Georgia, serif); }
-.cv-title { font-family: var(--fh, Arial, sans-serif); font-size: var(--st, 30pt); }
-.cv-sub { font-family: var(--fh, Arial, sans-serif); font-size: var(--ss, 16pt); }
+.sheet { font-family: var(--fb, 'Times New Roman', Times, serif); }
+.cv-title { font-family: var(--fh, 'Times New Roman', Times, serif); font-size: var(--st, 30pt); }
+.cv-sub { font-family: var(--fh, 'Times New Roman', Times, serif); font-size: var(--ss, 16pt); }
 .sheet header { position: absolute; left: 96px; right: 96px; top: 36px; text-align: right; font: 12px system-ui, sans-serif; color: #4b5563; }
 .sheet.land { width: 11in; height: 8.5in; }
 .sheet.land header, .sheet.land footer { left: 96px; right: 96px; }
@@ -265,3 +265,6 @@ button.danger { background: #b3261e; color: #fff; border-color: transparent; }
 .chk-list label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .chk-list input { margin-top: 3px; }
 .chk-list small { display: block; color: var(--mu); line-height: 1.35; }
+
+.content img { max-width: 100%; }
+@media print { .content img { break-inside: avoid; } }

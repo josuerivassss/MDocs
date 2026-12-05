@@ -3,7 +3,7 @@ import * as Y from 'yjs'
 import { WsProvider } from './sync.js'
 import { IndexeddbPersistence } from 'y-indexeddb'
 
-export const FONTS = ['Georgia, serif', 'Times New Roman, serif', 'Arial, sans-serif', 'Calibri, sans-serif', 'Verdana, sans-serif', 'Courier New, monospace']
+export const FONTS = ['Times New Roman, serif', 'Georgia, serif', 'Arial, sans-serif', 'Calibri, sans-serif', 'Verdana, sans-serif', 'Courier New, monospace']
 
 export const defaults = {
   institucion: 'Nombre de la institución',
@@ -19,7 +19,7 @@ export const defaults = {
 
 export const styleDefaults = {
   fontBody: FONTS[0],
-  fontHead: FONTS[2],
+  fontHead: FONTS[0],
   sizeBody: 11,
   sizeH1: 20,
   sizeH2: 15,
@@ -342,6 +342,43 @@ export function highlight(md) {
   return out.join(NL) + NL
 }
 
+export const imgSpec = (title) => {
+  const m = (title || '').match(/^=([0-9]*%?)x([0-9]*)$/)
+  return { w: m ? m[1] : '', h: m ? m[2] : '' }
+}
+
+const IMG_SIZE = /!\[([^\]]*)\]\(\s*([^\s)]+)\s+=([0-9]*%?)x([0-9]*)\s*\)/g
+
+function imageSizes(md) {
+  let fence = false
+  return md
+    .split(NL)
+    .map((l) => {
+      if (l.startsWith('```')) fence = !fence
+      return fence ? l : l.replace(IMG_SIZE, '![$1]($2 "=$3x$4")')
+    })
+    .join(NL)
+}
+
+function lineBreaks(md) {
+  let fence = ''
+  const conv = (l) =>
+    l
+      .split('`')
+      .map((p, i) => (i % 2 ? p : p.split('\\n').join('<br>')))
+      .join('`')
+  return md
+    .split(NL)
+    .map((l) => {
+      if (l.startsWith('```')) {
+        fence = fence ? '' : l.slice(3).trim().split(' ')[0] || 'x'
+        return l
+      }
+      return fence && fence !== 'tabla' ? l : conv(l)
+    })
+    .join(NL)
+}
+
 export function prepare(md, vars, native = false) {
   const defs = {}
   const body = md.replace(/^```vars[^\n]*\n([\s\S]*?)^```[ \t]*\n?/gm, (_, b) => {
@@ -352,7 +389,7 @@ export function prepare(md, vars, native = false) {
     return ''
   })
   const all = { ...vars, ...defs }
-  return { md: applyToc(keepBlank(unevenTables(applyVars(body, all))), native), vars: all }
+  return { md: applyToc(keepBlank(lineBreaks(imageSizes(unevenTables(applyVars(body, all))))), native), vars: all }
 }
 
 export const COVER_DEFAULTS = {

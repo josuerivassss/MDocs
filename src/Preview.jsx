@@ -5,6 +5,9 @@ import { CoverSheet } from './Cover.jsx'
 import { splitSections, styleVars, useDebounced, gridHtml } from './store.js'
 import { cache, ensure, keyOf, isDiagram } from './diagrams.js'
 
+const LOADED = new Set()
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
 DOMPurify.addHook('afterSanitizeAttributes', (n) => {
   if (n.tagName === 'IMG') {
     if (!/^(data:image\/(png|jpeg|gif);base64,|https:\/\/)/.test(n.getAttribute('src') || '')) n.removeAttribute('src')
@@ -31,6 +34,19 @@ marked.use({
       if (!isDiagram(lang)) return false
       cur.push([lang, text])
       return `<div class="mmd" data-m="${cur.length - 1}"></div>`
+    },
+    image({ href, title, text }) {
+      const m = (title || '').match(/^=([0-9]*%?)x([0-9]*)$/)
+      if (!m) return false
+      const w = m[1]
+      const h = m[2]
+      const st = []
+      if (w) st.push('width:' + (w.endsWith('%') ? w : w + 'px'))
+      if (h) st.push('height:' + h + 'px')
+      if (w && !h) st.push('height:auto')
+      if (h && !w) st.push('width:auto')
+      st.push('max-width:100%')
+      return '<img src="' + esc(href) + '" alt="' + esc(text) + '" style="' + st.join(';') + '">'
     }
   }
 })
@@ -148,6 +164,17 @@ export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
       const land = s.o === 'h'
       el.style.width = (land ? 864 : 624) + 'px'
       el.innerHTML = render(s.md)
+      el.querySelectorAll('img').forEach((im) => {
+        if (im.complete || LOADED.has(im.src)) return
+        im.addEventListener(
+          'load',
+          () => {
+            LOADED.add(im.src)
+            setTick((n) => n + 1)
+          },
+          { once: true }
+        )
+      })
       paginate(el, land ? 640 : 880).forEach((html) => out.push({ land, html }))
     })
     const where = []
