@@ -268,3 +268,9 @@ button.danger { background: #b3261e; color: #fff; border-color: transparent; }
 
 .content img { max-width: 100%; }
 @media print { .content img { break-inside: avoid; } }
+
+.content .fig { display: block; text-align: var(--cap-align, center); margin: 6px 0; break-inside: avoid; }
+.content .fig img { display: inline-block; vertical-align: top; }
+.content .figcap { display: block; margin-top: 4px; font-size: var(--cap-size, 10pt); color: var(--cap-color, #374151); font-style: var(--cap-style, italic); font-weight: var(--cap-weight, 400); }
+.content .fig.above .figcap { margin: 0 0 4px; }
+.capture .sheet { animation: none !important; box-shadow: none !important; }

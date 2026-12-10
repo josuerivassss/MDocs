@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { CoverSheet } from './Cover.jsx'
-import { splitSections, styleVars, useDebounced, gridHtml } from './store.js'
+import { splitSections, styleVars, useDebounced, gridHtml, cleanStyle, imgSpec, imgCap, capText } from './store.js'
 import { cache, ensure, keyOf, isDiagram } from './diagrams.js'
 
 const LOADED = new Set()
+let CAP = cleanStyle({})
+let FIG = 0
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 DOMPurify.addHook('afterSanitizeAttributes', (n) => {
@@ -36,17 +38,21 @@ marked.use({
       return `<div class="mmd" data-m="${cur.length - 1}"></div>`
     },
     image({ href, title, text }) {
-      const m = (title || '').match(/^=([0-9]*%?)x([0-9]*)$/)
-      if (!m) return false
-      const w = m[1]
-      const h = m[2]
+      const t = title || ''
+      if (t.indexOf('‖') < 0) return false
+      const sp = imgSpec(t)
+      const cap = imgCap(t)
       const st = []
-      if (w) st.push('width:' + (w.endsWith('%') ? w : w + 'px'))
-      if (h) st.push('height:' + h + 'px')
-      if (w && !h) st.push('height:auto')
-      if (h && !w) st.push('width:auto')
+      if (sp.w) st.push('width:' + (sp.w.endsWith('%') ? sp.w : sp.w + 'px'))
+      if (sp.h) st.push('height:' + sp.h + 'px')
+      if (sp.w && !sp.h) st.push('height:auto')
+      if (sp.h && !sp.w) st.push('width:auto')
       st.push('max-width:100%')
-      return '<img src="' + esc(href) + '" alt="' + esc(text) + '" style="' + st.join(';') + '">'
+      const img = '<img src="' + esc(href) + '" alt="' + esc(text) + '" style="' + st.join(';') + '">'
+      if (!cap) return img
+      const above = CAP.capPos === 'above'
+      const c = '<span class="figcap">' + esc(capText(++FIG, cap, CAP)) + '</span>'
+      return '<span class="fig' + (above ? ' above' : '') + '">' + (above ? c + img : img + c) + '</span>'
     }
   }
 })
@@ -133,7 +139,7 @@ export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
   const [pages, setPages] = useState([])
   const [tick, setTick] = useState(0)
   const vars = styleVars(st)
-  const sk = JSON.stringify(vars)
+  const sk = JSON.stringify(cleanStyle(st))
 
   useEffect(() => {
     let dead = false
@@ -158,6 +164,8 @@ export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
 
   useLayoutEffect(() => {
     const el = ref.current
+    CAP = cleanStyle(st)
+    FIG = 0
     const secs = splitSections(md).filter((s) => s.md.trim())
     const out = []
     ;(secs.length ? secs : [{ o: 'v', md: '' }]).forEach((s) => {

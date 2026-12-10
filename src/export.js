@@ -26,13 +26,14 @@ import {
   Tab,
   TabStopType
 } from 'docx'
-import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle, imgSpec } from './store.js'
+import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle, imgSpec, imgCap, capText } from './store.js'
 import { loadImage, fitImage, dataUrl } from './remoteImages.js'
 import { cache, keyOf, isDiagram, ensure, svgToPng } from './diagrams.js'
 
 let ST = cleanStyle({})
 let IMGS = new Map()
 let REMOTE = new Map()
+let FIGN = 0
 
 const slug = (m) =>
   (m.titulo || 'documento')
@@ -42,6 +43,8 @@ const slug = (m) =>
 
 const dec = (s) =>
   s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+
+export const fileSlug = (m) => slug(m)
 
 export function exportMd(md, m, vars) {
   const keys = ['institucion', 'tipo', 'titulo', 'subtitulo', 'autores', 'version', 'fecha', 'pie']
@@ -119,6 +122,18 @@ const inl = (ts, st = {}) =>
 const blk = (t, lv = 0) => {
   if (t.type === 'heading') {
     return [new Paragraph({ heading: heads[t.depth], children: inl(t.tokens), spacing: { before: 240, after: 120 } })]
+  }
+  if (t.type === 'paragraph' && t.tokens.length === 1 && t.tokens[0].type === 'image' && imgCap(t.tokens[0].title)) {
+    const im = t.tokens[0]
+    const below = ST.capPos !== 'above'
+    const pic = new Paragraph({ alignment: al[ST.capAlign], keepNext: below, spacing: { before: 120, after: below ? 40 : 120 }, children: inl([im]) })
+    const cap = new Paragraph({
+      alignment: al[ST.capAlign],
+      keepNext: !below,
+      spacing: { after: 160 },
+      children: [new TextRun({ text: capText(++FIGN, imgCap(im.title), ST), size: ST.capSize * 2, bold: ST.capBold, italics: ST.capItalic, color: ST.capColor.slice(1) })]
+    })
+    return below ? [pic, cap] : [cap, pic]
   }
   if (t.type === 'paragraph' && t.raw.startsWith('@@TOC@@')) {
     const [title, lv] = t.raw.slice(7).trim().split('@@')
@@ -277,6 +292,7 @@ const cover = (m, bl) => [
 
 export async function exportDocx(md, m, bl, st, ctx = {}) {
   ST = cleanStyle(st)
+  FIGN = 0
   const urls = new Set()
   const collect = (t) => {
     if (t.type === 'image' && t.href) urls.add(t.href)

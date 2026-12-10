@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { FONTS, styleDefaults } from './store.js'
+import { FONTS, styleDefaults, CAP_SEPS } from './store.js'
 
 const sizes = [
   ['sizeTitle', 'Título (pt)'],
@@ -71,6 +71,55 @@ export function StylePanel({ S, st, vars }) {
         <span>Encabezado de página</span>
         <input value={st.header || ''} onChange={(e) => set('header', e.target.value)} />
       </label>
+      <b>Pie de imagen: se escribe entre comillas después de la dirección</b>
+      <div className="fgrid">
+        <label className="fld s2">
+          <span>Etiqueta</span>
+          <input value={st.capLabel ?? styleDefaults.capLabel} onChange={(e) => set('capLabel', e.target.value)} />
+        </label>
+        <label className="fld s2">
+          <span>Separador</span>
+          <select value={st.capSep ?? styleDefaults.capSep} onChange={(e) => set('capSep', e.target.value)}>
+            {CAP_SEPS.map((x) => (
+              <option key={x} value={x}>
+                {'Figura 1' + x + 'Texto'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="fld s2">
+          <span>Posición</span>
+          <select value={st.capPos || 'below'} onChange={(e) => set('capPos', e.target.value)}>
+            <option value="below">Debajo</option>
+            <option value="above">Arriba</option>
+          </select>
+        </label>
+        <label className="fld s2">
+          <span>Alineación</span>
+          <select value={st.capAlign || 'center'} onChange={(e) => set('capAlign', e.target.value)}>
+            <option value="left">Izquierda</option>
+            <option value="center">Centro</option>
+            <option value="right">Derecha</option>
+          </select>
+        </label>
+        <label className="fld s2">
+          <span>Tamaño (pt)</span>
+          <input type="number" value={st.capSize ?? styleDefaults.capSize} onChange={(e) => set('capSize', Number(e.target.value))} />
+        </label>
+        <label className="fld s2">
+          <span>Color</span>
+          <input type="color" value={st.capColor || styleDefaults.capColor} onChange={(e) => set('capColor', e.target.value)} />
+        </label>
+        <label className="row s2">
+          <input type="checkbox" checked={st.capNumber ?? true} onChange={(e) => set('capNumber', e.target.checked)} /> Numerar
+        </label>
+        <label className="row s2">
+          <input type="checkbox" checked={st.capBold ?? false} onChange={(e) => set('capBold', e.target.checked)} /> Negrita
+        </label>
+        <label className="row s2">
+          <input type="checkbox" checked={st.capItalic ?? true} onChange={(e) => set('capItalic', e.target.checked)} /> Cursiva
+        </label>
+      </div>
       <b>Variables: usa @var(nombre) en el texto</b>
       {Object.keys(vars).map((n) => (
         <div className="row" key={n}>

@@ -160,8 +160,13 @@ export function ImageDialog({ done, room, keyStr }) {
   const [alt, setAlt] = useState('')
   const [file, setFile] = useState(null)
   const [info, setInfo] = useState(undefined)
+  const [w, setW] = useState('')
+  const [h, setH] = useState('')
+  const [cap, setCap] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const okDim = (v) => (/^[0-9]+(px|%)?$/.test(v.trim()) ? v.trim().replace('px', '') : '')
+  const extra = () => ({ w: okDim(w), h: okDim(h), cap: cap.trim() })
   useEffect(() => {
     imageInfo().then(setInfo)
   }, [])
@@ -178,11 +183,11 @@ export function ImageDialog({ done, room, keyStr }) {
   const submit = async (e) => {
     e.preventDefault()
     if (!ready || busy) return
-    if (tab === 'url') return done({ url, alt: cleanAlt(alt) })
+    if (tab === 'url') return done({ url, alt: cleanAlt(alt), ...extra() })
     setBusy(true)
     setErr('')
     try {
-      done({ url: await uploadImage(file, room, keyStr), alt: cleanAlt(alt || file.name) })
+      done({ url: await uploadImage(file, room, keyStr), alt: cleanAlt(alt || file.name), ...extra() })
     } catch (x) {
       setErr(x.message)
       setBusy(false)
@@ -217,6 +222,24 @@ export function ImageDialog({ done, room, keyStr }) {
       ) : (
         <p className='note'>{info === undefined ? 'Comprobando el almacenamiento…' : 'La subida de archivos no está configurada en este servidor. Usa una URL.'}</p>
       )}
+      <div className='fgrid'>
+        <div className='s2'>
+          <Row label='Ancho (opcional)'>
+            <input placeholder='300 o 50%' value={w} onChange={(e) => setW(e.target.value)} />
+          </Row>
+        </div>
+        <div className='s2'>
+          <Row label='Alto (opcional)'>
+            <input placeholder='200' value={h} onChange={(e) => setH(e.target.value)} />
+          </Row>
+        </div>
+        <div className='s6'>
+          <Row label='Pie de imagen (opcional)'>
+            <input placeholder='Texto que aparecerá debajo de la imagen' value={cap} onChange={(e) => setCap(e.target.value)} />
+          </Row>
+        </div>
+      </div>
+      <p className='mu small'>Ancho y alto en píxeles; el ancho también acepta porcentaje. Con uno solo, el otro se calcula.</p>
       <Row label='Texto alternativo (descripción)'>
         <input value={alt} onChange={(e) => setAlt(e.target.value)} />
       </Row>

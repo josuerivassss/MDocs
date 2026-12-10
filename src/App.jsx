@@ -4,7 +4,7 @@ import { saveAs } from 'file-saver'
 import {
   Heading1, Heading2, Heading3, Bold, Italic, List, ListOrdered, Table, Code, Workflow, RectangleHorizontal, RectangleVertical,
   Image as ImageIcon, ListTree, FileText, FileCode, FileDown, Printer, Link2, Sun, Moon, Home as HomeIcon, Plus, Pencil, X,
-  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough, Variable, UserPlus, UserMinus, LayoutTemplate, FolderOpen
+  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough, Variable, UserPlus, UserMinus, LayoutTemplate, FolderOpen, Download
 } from 'lucide-react'
 import { createWorkspace, newDoc, bind, useY, prepare, applyVars, FONTS, loadRooms, saveRooms, getUser, saveUser, NL, highlight, coverPos } from './store.js'
 import { TEMPLATES } from './templates.js'
@@ -16,7 +16,8 @@ import Home from './Home.jsx'
 import { Window, DialogHost, ask, askCustom } from './Dialog.jsx'
 import { TocDialog, TableDialog, ImageDialog, TemplateExportDialog, TemplateImportDialog } from './InsertDialogs.jsx'
 import { buildTemplate, applyTemplate, templateInfo } from './docTemplate.js'
-import { exportMd, exportHtml, exportDocx } from './export.js'
+import { exportPdf } from './pdfExport.js'
+import { exportMd, exportHtml, exportDocx, fileSlug } from './export.js'
 
 const logo = import.meta.env.BASE_URL + 'logo.png'
 
@@ -157,13 +158,21 @@ function DocView({ S, notify }) {
 
   const insertImage = async () => {
     const r = await askCustom((done) => <ImageDialog done={done} room={S.rtc.room} keyStr={S.rtc.key} />)
-    if (r) wrap('', '![' + r.alt + '](' + r.url + ')', '')
+    if (!r) return
+    const size = r.w || r.h ? ' =' + r.w + 'x' + r.h : ''
+    const cap = r.cap ? ' "' + r.cap.split('"').join('”') + '"' : ''
+    wrap('', '![' + r.alt + '](' + r.url + size + cap + ')', '')
   }
 
   const ctx = { room: S.rtc.room, key: S.rtc.key }
   const report = (r) => {
-    if (r && r.missing) notify(r.missing + ' imagen(es) no se pudieron incrustar; se dejó su descripción en su lugar', 'warn')
+    if (r && r.missing) notify(r.missing + ' imagen(es) no se pudieron incluir (en Word quedan como su descripción)', 'warn')
   }
+
+  const exportPdfFile = () =>
+    run('Generando PDF…', async () =>
+      report(await exportPdf(document.querySelector('.sheets'), fileSlug(rm), ctx, (i, n) => setBusy('Generando PDF… hoja ' + i + ' de ' + n)))
+    )
 
   const printPdf = async () => {
     const mixed = /^@pagina[(]horizontal[)]/m.test(md)
@@ -261,7 +270,8 @@ function DocView({ S, notify }) {
 
   const model = {
     Archivo: [
-      ['Exportar', [B(FileText, 'Markdown', () => exportMd(md, m, vars), 1), B(FileCode, 'HTML', () => run('Preparando HTML…', async () => report(await exportHtml(rm, rst, ctx))), 1), B(FileDown, 'Word', () => run('Generando Word…', async () => report(await exportDocx(prepare(md, vars, true).md, rm, bl, rst, ctx))), 1), B(Printer, 'PDF', printPdf, 1)]],
+      ['Exportar', [B(FileText, 'Markdown', () => exportMd(md, m, vars), 1), B(FileCode, 'HTML', () => run('Preparando HTML…', async () => report(await exportHtml(rm, rst, ctx))), 1), B(FileDown, 'Word', () => run('Generando Word…', async () => report(await exportDocx(prepare(md, vars, true).md, rm, bl, rst, ctx))), 1), B(Download, 'PDF', exportPdfFile, 1),
+          B(Printer, 'Imprimir', printPdf, 1)]],
       [
         'Plantillas',
         [

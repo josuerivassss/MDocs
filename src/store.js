@@ -32,8 +32,19 @@ export const styleDefaults = {
   tbHead: '#e5e7eb',
   tbHeadText: '#111111',
   tbZebra: '#f9fafb',
-  tbPad: 4
+  tbPad: 4,
+  capLabel: 'Figura',
+  capNumber: true,
+  capSep: '. ',
+  capPos: 'below',
+  capAlign: 'center',
+  capSize: 10,
+  capBold: false,
+  capItalic: true,
+  capColor: '#374151'
 }
+
+export const CAP_SEPS = ['. ', ': ', ' - ', ' — ', ' ']
 
 export const rid = (n = 12) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('')
 export const uid = () => rid(4)
@@ -64,7 +75,16 @@ export const cleanStyle = (s) => {
     tbHead: col(s.tbHead, d.tbHead),
     tbHeadText: col(s.tbHeadText, d.tbHeadText),
     tbZebra: col(s.tbZebra, d.tbZebra),
-    tbPad: num(s.tbPad, d.tbPad, 0, 20)
+    tbPad: num(s.tbPad, d.tbPad, 0, 20),
+    capLabel: String(s.capLabel ?? d.capLabel).slice(0, 30),
+    capNumber: s.capNumber === undefined ? d.capNumber : !!s.capNumber,
+    capSep: CAP_SEPS.includes(s.capSep) ? s.capSep : d.capSep,
+    capPos: s.capPos === 'above' ? 'above' : 'below',
+    capAlign: ['left', 'center', 'right'].includes(s.capAlign) ? s.capAlign : d.capAlign,
+    capSize: num(s.capSize, d.capSize, 6, 24),
+    capBold: s.capBold === undefined ? d.capBold : !!s.capBold,
+    capItalic: s.capItalic === undefined ? d.capItalic : !!s.capItalic,
+    capColor: col(s.capColor, d.capColor)
   }
 }
 
@@ -84,7 +104,12 @@ export const styleVars = (s) => {
     '--tbh': c.tbHead,
     '--tbt': c.tbHeadText,
     '--tbz': c.tbZebra,
-    '--tbp': c.tbPad + 'px'
+    '--tbp': c.tbPad + 'px',
+    '--cap-size': c.capSize + 'pt',
+    '--cap-color': c.capColor,
+    '--cap-style': c.capItalic ? 'italic' : 'normal',
+    '--cap-weight': c.capBold ? '700' : '400',
+    '--cap-align': c.capAlign
   }
 }
 
@@ -342,12 +367,37 @@ export function highlight(md) {
   return out.join(NL) + NL
 }
 
+const UNIT = { px: 1, pt: 96 / 72, cm: 96 / 2.54, mm: 96 / 25.4, in: 96 }
+
+const dim = (s) => {
+  const m = String(s || '').trim().toLowerCase().match(/^([0-9]*[.]?[0-9]+)\s*(px|pt|cm|mm|in|%)?$/)
+  if (!m) return ''
+  if (m[2] === '%') return String(Math.min(100, Math.round(parseFloat(m[1])))) + '%'
+  return String(Math.max(1, Math.round(parseFloat(m[1]) * UNIT[m[2] || 'px'])))
+}
+
+const SEP = '‖'
+
 export const imgSpec = (title) => {
-  const m = (title || '').match(/^=([0-9]*%?)x([0-9]*)$/)
+  const t = title || ''
+  const i = t.indexOf(SEP)
+  const m = (i < 0 ? '' : t.slice(0, i)).match(/^=([0-9]*%?)x([0-9]*)$/)
   return { w: m ? m[1] : '', h: m ? m[2] : '' }
 }
 
-const IMG_SIZE = /!\[([^\]]*)\]\(\s*([^\s)]+)\s+=([0-9]*%?)x([0-9]*)\s*\)/g
+export const imgCap = (title) => {
+  const t = title || ''
+  const i = t.indexOf(SEP)
+  return i < 0 ? '' : t.slice(i + 1)
+}
+
+export const capText = (n, cap, c) => {
+  const head = [c.capLabel, c.capNumber ? String(n) : ''].filter(Boolean).join(' ')
+  return head ? head + c.capSep + cap : cap
+}
+
+const IMG = /!\[([^\]]*)\]\(\s*(<[^>]+>|[^\s)]+)([^)]*)\)(\{[^}]*\})?/g
+const SIZE_RE = /=\s*([0-9]*[.]?[0-9]+\s*(?:px|pt|cm|mm|in|%)?)?\s*(?:[xX×]\s*([0-9]*[.]?[0-9]+\s*(?:px|pt|cm|mm|in)?)?)?(?=\s|$)/
 
 function imageSizes(md) {
   let fence = false
@@ -355,7 +405,37 @@ function imageSizes(md) {
     .split(NL)
     .map((l) => {
       if (l.startsWith('```')) fence = !fence
-      return fence ? l : l.replace(IMG_SIZE, '![$1]($2 "=$3x$4")')
+      if (fence || !l.includes('![')) return l
+      const alone = /^\s*!\[[^\]]*\]\((?:<[^>]+>|[^)])*\)(?:\{[^}]*\})?\s*$/.test(l)
+      return l.replace(IMG, (all, alt, url, rest, attrs) => {
+        let w = ''
+        let h = ''
+        let a = alt
+        const q = rest.match(/"([^"]*)"|'([^']*)'/)
+        let cap = q ? q[1] ?? q[2] ?? '' : ''
+        const sm = rest.replace(/"[^"]*"|'[^']*'/g, ' ').match(SIZE_RE)
+        if (sm && (sm[1] || sm[2])) {
+          w = dim(sm[1])
+          h = dim(sm[2])
+        }
+        const ob = a.match(/^(.*?)\s*\|\s*([0-9.]+)\s*(?:[xX×]\s*([0-9.]+))?\s*$/)
+        if (ob && !w && !h) {
+          a = ob[1]
+          w = dim(ob[2])
+          h = dim(ob[3])
+        }
+        if (attrs && !w && !h) {
+          const aw = attrs.match(/width\s*=\s*"?([0-9.]+(?:px|pt|cm|mm|in|%)?)/i)
+          const ah = attrs.match(/height\s*=\s*"?([0-9.]+(?:px|pt|cm|mm|in|%)?)/i)
+          w = dim(aw ? aw[1] : '')
+          h = dim(ah ? ah[1] : '')
+        }
+        if (!alone) cap = ''
+        const spec = w || h ? '=' + w + 'x' + h : ''
+        if (!spec && !cap && !attrs && !ob && !q) return all
+        const t = spec || cap ? ' "' + spec + SEP + cap.split('"').join('”') + '"' : ''
+        return '![' + a + '](' + url + t + ')'
+      })
     })
     .join(NL)
 }
