@@ -493,7 +493,7 @@ export const PRESETS = {
   'Abajo derecha': [900, 'right']
 }
 
-const ALIGNS = ['left', 'center', 'right']
+const ALIGNS = ['left', 'center', 'right', 'justify']
 const al = (a) => (ALIGNS.includes(a) ? a : 'center')
 
 export const coverPos = (m, k) => {
