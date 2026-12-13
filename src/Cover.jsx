@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUp, ArrowDown, Trash2, Type, ImagePlus, RefreshCw, Bold, Italic, RotateCcw } from 'lucide-react'
-import { uid, safeImg, coverPos, blockPos, coverStyle, FONTS, PRESETS } from './store.js'
+import { uid, safeImg, coverPos, blockPos, coverStyle, FONTS, PRESETS, coverText } from './store.js'
 
 const fields = [
   ['institucion', 'Institución'],
@@ -63,18 +63,18 @@ export function CoverSheet({ m, bl, zoom = 1, onMove }) {
   }
   return (
     <section className='sheet cover'>
-      {box('institucion', P('institucion'), 'cv-inst', sty('institucion'), m.institucion)}
-      {box('tipo', P('tipo'), 'cv-tipo', sty('tipo'), m.tipo)}
-      {box('titulo', P('titulo'), 'cv-title', sty('titulo'), m.titulo)}
-      {box('subtitulo', P('subtitulo'), 'cv-sub', sty('subtitulo'), m.subtitulo)}
-      {box('autores', P('autores'), 'cv-foot', sty('autores'), m.autores)}
-      {box('version', P('version'), 'cv-foot', sty('version'), 'Versión ' + m.version + ' · ' + m.fecha)}
+      {box('institucion', P('institucion'), 'cv-inst', sty('institucion'), coverText(m.institucion))}
+      {box('tipo', P('tipo'), 'cv-tipo', sty('tipo'), coverText(m.tipo))}
+      {box('titulo', P('titulo'), 'cv-title', sty('titulo'), coverText(m.titulo))}
+      {box('subtitulo', P('subtitulo'), 'cv-sub', sty('subtitulo'), coverText(m.subtitulo))}
+      {box('autores', P('autores'), 'cv-foot', sty('autores'), coverText(m.autores))}
+      {box('version', P('version'), 'cv-foot', sty('version'), coverText('Versión ' + m.version + ' · ' + m.fecha))}
       {bl.map((b, i) => {
         if (b.kind !== 'txt' && !safeImg(b.src)) return null
         const p = blockPos(b, i)
         if (b.kind === 'txt') {
           const st = { fontSize: clamp(Number(b.size) || 16, 6, 96) + 'px', fontWeight: b.bold ? 700 : 400 }
-          return box(i, p, 'cv-txt', st, b.text)
+          return box(i, p, 'cv-txt', st, coverText(b.text))
         }
         const img = (
           <img
