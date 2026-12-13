@@ -112,7 +112,17 @@ const PosRow = ({ p, on, width }) => (
     </select>
     <Num t='X (px)' v={Math.round(p.x)} on={(v) => on({ x: v })} />
     <Num t='Y (px)' v={Math.round(p.y)} on={(v) => on({ y: v })} />
-    {width && <Num t='Ancho (px)' v={Math.round(p.w)} on={(v) => on({ w: v })} />}
+    {width && (
+      <>
+        <Num t='Ancho (px)' v={Math.round(p.w)} on={(v) => on({ w: v })} />
+        <select title='Alineación' aria-label='Alineación del texto' value={p.align} onChange={(e) => on({ align: e.target.value })}>
+          <option value='left'>Izquierda</option>
+          <option value='right'>Derecha</option>
+          <option value='center'>Centro</option>
+          <option value='justify'>Justificado</option>
+        </select>
+      </>
+    )}
   </div>
 )
 
