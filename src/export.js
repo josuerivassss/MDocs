@@ -88,7 +88,7 @@ const bd = () => {
   return { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b }
 }
 
-const al = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT }
+const al = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED }
 const heads = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6]
 
 const inl = (ts, st = {}) =>
