@@ -122,7 +122,7 @@ input, select, textarea { background: var(--pn); color: var(--fg); border: 1px s
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 8px 16px; border-radius: 4px; z-index: 50; box-shadow: 0 2px 10px #0008; }
 @media print { .ribbon, .toast, .modal { display: none !important; } }
 
-.cover .cv-el { position: absolute; margin: 0; line-height: 1.25; user-select: none; touch-action: none; }
+.cover .cv-el { position: absolute; margin: 0; line-height: 1.25; white-space: pre-line; user-select: none; touch-action: none; }
 .cover .cv-el.mv { cursor: move; outline: 1px dashed transparent; }
 .cover .cv-el.mv:hover { outline-color: #3a6ea5; }
 .cv-title, .cv-sub { margin: 0; }
