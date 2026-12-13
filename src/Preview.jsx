@@ -107,7 +107,7 @@ function paginate(el, limit) {
     const ch = mh(c)
     if (ch <= limit - h) return add(c.outerHTML, ch)
     const splittable = ['PRE', 'TABLE', 'UL', 'OL'].includes(c.tagName)
-    if (!splittable || ch <= limit) {
+    if (!splittable || (ch <= limit && c.tagName !== 'TABLE')) {
       if (pages[pages.length - 1].length) brk()
       return add(c.outerHTML, ch)
     }

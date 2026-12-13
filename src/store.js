@@ -115,6 +115,8 @@ export const styleVars = (s) => {
 
 export const applyVars = (s, v) => s.replace(/(?<!\\)@var\(\s*([\w-]+)\s*\)/g, (a, k) => (Object.hasOwn(v, k) ? String(v[k]) : a))
 
+export const coverText = (value) => String(value ?? '').replace(/\\n|<br\s*\/?\s*>/gi, '\n')
+
 export function splitSections(md) {
   const out = [{ o: 'v', md: '' }]
   md.split('\n').forEach((l) => {

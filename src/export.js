@@ -26,7 +26,7 @@ import {
   Tab,
   TabStopType
 } from 'docx'
-import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle, imgSpec, imgCap, capText } from './store.js'
+import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle, imgSpec, imgCap, capText, coverText } from './store.js'
 import { loadImage, fitImage, dataUrl } from './remoteImages.js'
 import { cache, keyOf, isDiagram, ensure, svgToPng } from './diagrams.js'
 
@@ -239,8 +239,10 @@ const img = (b, p) => {
 const tw = (v) => Math.round(v * 15)
 
 const framed = (text, p, size, o = {}) => {
+  const value = coverText(text)
   const cpl = Math.max(1, Math.floor((p.w * 0.75) / (size * 0.5)))
-  const lines = Math.max(1, Math.ceil(String(text || '').length / cpl))
+  const lines = value.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / cpl)), 0)
+  const run = { size: size * 2, bold: o.bold, italics: o.italic, color: o.color ? o.color.slice(1) : undefined, font: o.font ? o.font.split(',')[0] : undefined }
   return new Paragraph({
     alignment: al[p.align],
     frame: {
@@ -250,16 +252,7 @@ const framed = (text, p, size, o = {}) => {
       height: Math.round(lines * size * 1.4 * 20),
       anchor: { horizontal: FrameAnchorType.PAGE, vertical: FrameAnchorType.PAGE }
     },
-    children: [
-      new TextRun({
-        text: String(text || ''),
-        size: size * 2,
-        bold: o.bold,
-        italics: o.italic,
-        color: o.color ? o.color.slice(1) : undefined,
-        font: o.font ? o.font.split(',')[0] : undefined
-      })
-    ]
+    children: value.split('\n').flatMap((line, i) => (i ? [new TextRun({ break: 1 }), new TextRun({ text: line, ...run })] : [new TextRun({ text: line, ...run })]))
   })
 }
 
