@@ -94,6 +94,15 @@ const Num = ({ v, on, t, w = 62 }) => (
   <input type='number' title={t} style={{ width: w }} value={v} onChange={(e) => on(Number(e.target.value))} />
 )
 
+const AlignSelect = ({ value, onChange, label = 'Alineación' }) => (
+  <select className='align-select' title={label} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+    <option value='left'>Izquierda</option>
+    <option value='right'>Derecha</option>
+    <option value='center'>Centro</option>
+    <option value='justify'>Justificado</option>
+  </select>
+)
+
 const preset = (p, v) => {
   const [y, a] = PRESETS[v]
   const x = a === 'left' ? 96 : a === 'right' ? 720 - p.w : (816 - p.w) / 2
@@ -115,12 +124,7 @@ const PosRow = ({ p, on, width }) => (
     {width && (
       <>
         <Num t='Ancho (px)' v={Math.round(p.w)} on={(v) => on({ w: v })} />
-        <select title='Alineación' aria-label='Alineación del texto' value={p.align} onChange={(e) => on({ align: e.target.value })}>
-          <option value='left'>Izquierda</option>
-          <option value='right'>Derecha</option>
-          <option value='center'>Centro</option>
-          <option value='justify'>Justificado</option>
-        </select>
+        <AlignSelect value={p.align} onChange={(align) => on({ align })} label='Alineación del texto' />
       </>
     )}
   </div>
@@ -177,10 +181,13 @@ export function CoverPanel({ S, m, bl }) {
       S.blocks.push([{ id: uid(), kind: 'img', src: r.result, w: 120, h: 120, mode: 'free', opacity: 1, z: 1 }])
     r.readAsDataURL(f)
   }
-  const field = (cls, label, k) => (
+  const field = (cls, label, k, alignKey = k) => (
     <label className={'fld ' + cls}>
       <span>{label}</span>
-      <input value={m[k] || ''} onChange={(e) => set(k, e.target.value)} />
+      <div className='row nogap'>
+        <input value={m[k] || ''} onChange={(e) => set(k, e.target.value)} />
+        {alignKey && <AlignSelect value={coverPos(m, alignKey).align} onChange={(align) => setPos(alignKey, { align })} label={'Alineación de ' + label.toLowerCase()} />}
+      </div>
     </label>
   )
   const today = () => new Date().toLocaleDateString('en-CA')
@@ -205,7 +212,7 @@ export function CoverPanel({ S, m, bl }) {
             {field('s6', 'Subtítulo', 'subtitulo')}
             {field('s3', 'Tipo de documento', 'tipo')}
             {field('s3', 'Autores', 'autores')}
-            {field('s2', 'Versión', 'version')}
+            {field('s2', 'Versión', 'version', null)}
             <div className='fld s4'>
               <span>Fecha</span>
               <div className='row nogap'>
@@ -213,9 +220,10 @@ export function CoverPanel({ S, m, bl }) {
                 <button title='Poner la fecha de hoy' onClick={() => set('fecha', today())}>
                   <RefreshCw size={14} />
                 </button>
+                <AlignSelect value={coverPos(m, 'version').align} onChange={(align) => setPos('version', { align })} label='Alineación de versión y fecha' />
               </div>
             </div>
-            {field('s6', 'Texto del pie de página', 'pie')}
+            {field('s6', 'Texto del pie de página', 'pie', null)}
           </div>
           <label className='row'>
             <input type='checkbox' checked={!!m.numeracion} onChange={(e) => set('numeracion', e.target.checked)} />
