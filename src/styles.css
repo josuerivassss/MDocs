@@ -223,6 +223,7 @@ button.danger { background: #b3261e; color: #fff; border-color: transparent; }
 .s4 { grid-column: span 4; }
 .s6 { grid-column: span 6; }
 .fld input, .fld select { width: 100%; min-width: 0; }
+.fld .row.nogap > .align-select { width: 126px; flex: none; }
 .row.nogap { gap: 4px; flex-wrap: nowrap; }
 .row.nogap input { flex: 1; }
 .small { font-size: 12px; margin: 2px 0; }
