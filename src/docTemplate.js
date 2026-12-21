@@ -2,7 +2,7 @@ import { COVER_DEFAULTS, cleanStyle, coverPos, coverStyle, safeImg, uid } from '
 
 const POS_KEYS = Object.keys(COVER_DEFAULTS)
 const TEXT_KEYS = ['institucion', 'tipo', 'titulo', 'subtitulo', 'autores', 'version', 'fecha']
-const ALIGNS = ['left', 'center', 'right']
+const ALIGNS = ['left', 'center', 'right', 'justify']
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o)
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
