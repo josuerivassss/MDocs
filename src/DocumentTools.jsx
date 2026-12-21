@@ -130,7 +130,7 @@ export function Outline({ md, goTo }) {
   ) : <p>Agrega títulos Markdown para navegar por el documento.</p>}</div>
 }
 
-const mokaExample = 'use::usecase;\n$newActor[usuario; $setName[Usuario]]\n$newUseCase[entrar; $setName[Iniciar sesión]; $setOrder[1]]\n$connect[usuario;entrar]'
+const mokaExample = 'use::usecase;\n$newActor[usuario; $setName[Usuario]]\n$newUseCase[entrar; $setName[Iniciar sesión] $setOrder[1]]\n$connect[usuario;entrar]'
 
 export function MokaHelp({ insert }) {
   return <div className="tool-stack">
@@ -139,7 +139,7 @@ export function MokaHelp({ insert }) {
       <button onClick={() => insert(mokaExample)}>Insertar ejemplo</button>
     </details>
     <details><summary>Orden de casos</summary><p>Usa <code>$setOrder[1]</code> dentro de <code>$newUseCase</code>. Asigna números positivos distintos. Los casos sin número quedan al final.</p></details>
-    <details><summary>Relaciones</summary><p>Usa <code>$connect[actor;caso]</code> para asociar un actor. Dentro del caso, <code>$includes[otro]</code> y <code>$extends[otro]</code> crean relaciones.</p></details>
+    <details><summary>Relaciones</summary><p>Usa <code>$connect[actor;caso]</code> para asociar un actor a un caso de uso. Declara ambos elementos antes de conectarlos.</p></details>
   </div>
 }
 
