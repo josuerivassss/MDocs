@@ -13,8 +13,27 @@ const fields = [
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
-export function CoverSheet({ m, bl, zoom = 1, onMove }) {
+export function CoverSheet({ m, bl, zoom = 1, onMove, onResize }) {
   const [drag, setDrag] = useState(null)
+  const [resize, setResize] = useState(null)
+  const resizeDown = (id, p) => (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const font = parseFloat(getComputedStyle(e.currentTarget.parentElement).fontSize) || 16
+    const height = e.currentTarget.parentElement.getBoundingClientRect().height / zoom
+    setResize({ id, sx: e.clientX, sy: e.clientY, w0: p.w, h0: height, font, x: p.x, y: p.y, w: p.w, h: height })
+  }
+  const resizeMove = (e) => {
+    if (!resize) return
+    setResize({ ...resize, w: clamp(resize.w0 + (e.clientX - resize.sx) / zoom, 30, 816), h: clamp(resize.h0 + (e.clientY - resize.sy) / zoom, 10, 1056) })
+  }
+  const resizeUp = (e) => {
+    e.stopPropagation()
+    if (!resize) return
+    onResize(resize.id, { x: resize.x, y: resize.y, w: Math.round(resize.w), h: Math.round(resize.h), font: clamp(resize.font * resize.w / resize.w0, 8, 128) })
+    setResize(null)
+  }
   const down = (id, p) => (e) => {
     if (!onMove) return
     e.preventDefault()
@@ -35,18 +54,20 @@ export function CoverSheet({ m, bl, zoom = 1, onMove }) {
     setDrag(null)
   }
   const box = (id, p, cls, extra, children) => {
-    const q = drag && drag.id === id ? { ...p, x: drag.x, y: drag.y } : p
+    const q = resize && resize.id === id ? { ...p, w: resize.w } : drag && drag.id === id ? { ...p, x: drag.x, y: drag.y } : p
+    const scale = resize && resize.id === id && cls !== 'cv-img' ? { fontSize: resize.font * resize.w / resize.w0 } : {}
     return (
       <div
         key={id}
         className={'cv-el ' + cls + (onMove ? ' mv' : '')}
-        style={{ left: q.x, top: q.y, width: q.w, textAlign: q.align, ...extra }}
+        style={{ left: q.x, top: q.y, width: q.w, textAlign: q.align, ...extra, ...scale }}
         onPointerDown={down(id, p)}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       >
-        {children}
+        {resize && resize.id === id && cls === 'cv-img' ? <img src={bl[id].src} alt="" style={{ width: '100%', height: resize.h }} /> : children}
+        {onResize && <span className="cv-resize" title="Arrastra para cambiar el tamaño" onPointerDown={resizeDown(id, p)} onPointerMove={resizeMove} onPointerUp={resizeUp} onPointerCancel={() => setResize(null)} />}
       </div>
     )
   }
@@ -292,7 +313,8 @@ export function CoverPanel({ S, m, bl }) {
               )}
             </div>
           ))}
-        </>
+        <
+/>
       )}
     </div>
   )
