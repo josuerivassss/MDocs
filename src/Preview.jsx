@@ -133,9 +133,12 @@ function paginate(el, limit) {
   return pages.map((p) => p.join(''))
 }
 
-export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
+export default function Preview({ md: rawMd, m, bl, st, zoom, onMove, onResize, onPageChange, onImageResize }) {
   const md = useDebounced(rawMd, 250)
   const ref = useRef()
+  const sheetsRef = useRef()
+  const imageDrag = useRef(null)
+  const [imageHandle, setImageHandle] = useState(null)
   const [pages, setPages] = useState([])
   const [tick, setTick] = useState(0)
   const vars = styleVars(st)
@@ -198,10 +201,66 @@ export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
     )
   }, [md, tick, sk])
 
+  useEffect(() => {
+    const root = sheetsRef.current
+    const scroll = root?.closest('.pv-scroll')
+    if (!scroll || !onPageChange) return
+    const update = () => {
+      const bounds = scroll.getBoundingClientRect()
+      const sheets = Array.from(root.querySelectorAll('.sheet'))
+      let current = 1, visible = -1
+      sheets.forEach((sheet, i) => {
+        const r = sheet.getBoundingClientRect()
+        const height = Math.max(0, Math.min(r.bottom, bounds.bottom) - Math.max(r.top, bounds.top))
+        if (height > visible) { visible = height; current = i + 1 }
+      })
+      onPageChange((old) => old.current === current && old.total === sheets.length ? old : { current, total: sheets.length || 1 })
+    }
+    update()
+    scroll.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => { scroll.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
+  }, [pages, zoom, onPageChange])
+
+  useEffect(() => {
+    const scroll = sheetsRef.current?.closest('.pv-scroll')
+    const hide = () => { if (!imageDrag.current) setImageHandle(null) }
+    scroll?.addEventListener('scroll', hide)
+    window.addEventListener('resize', hide)
+    return () => { scroll?.removeEventListener('scroll', hide); window.removeEventListener('resize', hide) }
+  }, [])
+  const selectImage = (e) => {
+    if (e.target.tagName !== 'IMG' || !e.target.closest('.content') || !onImageResize) return
+    const r = e.target.getBoundingClientRect()
+    setImageHandle({ img: e.target, left: r.right - 10, top: r.bottom - 10 })
+  }
+  const startImageResize = (e) => {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const r = imageHandle.img.getBoundingClientRect()
+    imageDrag.current = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, img: imageHandle.img, src: imageHandle.img.getAttribute('src') }
+  }
+  const moveImageResize = (e) => {
+    const d = imageDrag.current
+    if (!d) return
+    const w = Math.max(30, d.w + e.clientX - d.x)
+    const h = Math.max(20, d.h + e.clientY - d.y)
+    d.next = { w: Math.round(w / zoom), h: Math.round(h / zoom) }
+    d.img.style.width = d.next.w + 'px'
+    d.img.style.height = d.next.h + 'px'
+    setImageHandle((v) => ({ ...v, left: e.clientX - 10, top: e.clientY - 10 }))
+  }
+  const finishImageResize = () => {
+    const d = imageDrag.current
+    imageDrag.current = null
+    setImageHandle(null)
+    if (d?.next) onImageResize(d.src, d.next)
+  }
+
   return (
     <>
-      <div className="sheets" style={{ ...vars, zoom }}>
-        <CoverSheet m={m} bl={bl} zoom={zoom} onMove={onMove} />
+      <div className="sheets" ref={sheetsRef} style={{ ...vars, zoom }} onClick={selectImage}>
+        <CoverSheet m={m} bl={bl} zoom={zoom} onMove={onMove} onResize={onResize} />
         {pages.map((p, i) => (
           <section className={'sheet' + (p.land ? ' land' : '')} key={i}>
             {st.header && <header>{st.header}</header>}
@@ -213,6 +272,8 @@ export default function Preview({ md: rawMd, m, bl, st, zoom, onMove }) {
           </section>
         ))}
       </div>
+      {imageHandle && <span className="image-resize-handle" title="Arrastra para cambiar el tamaño" style={{ left: imageHandle.left, top: imageHandle.top }}
+        onPointerDown={startImageResize} onPointerMove={moveImageResize} onPointerUp={finishImageResize} onPointerCancel={finishImageResize} />}
       <div ref={ref} className="measure content" style={vars} />
     </>
   )
