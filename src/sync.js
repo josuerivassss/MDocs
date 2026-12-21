@@ -40,7 +40,22 @@ export class WsProvider {
   setDoc = (id) => {
     if (this.cur === id) return
     this.cur = id
+    this.position = ''
+    clearTimeout(this.positionTimer)
+    this.positionTimer = null
     this.send({ t: 'doc', doc: id })
+  }
+
+  setPosition = (position) => {
+    this.pendingPosition = position
+    if (this.positionTimer) return
+    this.positionTimer = setTimeout(() => {
+      this.positionTimer = null
+      if (this.ready && this.position !== this.pendingPosition) {
+        this.position = this.pendingPosition
+        this.send({ t: 'cursor', position: this.position })
+      }
+    }, 2000)
   }
 
   start = () => {
@@ -51,6 +66,7 @@ export class WsProvider {
     this.stopped = true
     clearTimeout(this.timer)
     clearInterval(this.hb)
+    clearTimeout(this.positionTimer)
     this.doc.off('update', this.onUpdate)
     if (this.ws) this.ws.close()
   }
@@ -97,8 +113,10 @@ export class WsProvider {
     } else if (m.t === 'gone') {
       if (this.onGone) this.onGone()
     } else if (m.t === 'pres') {
-      const users = (m.users || []).map((u) => ({ id: String(u.id), name: String(u.name), doc: String(u.doc), color: /^#[0-9a-f]{6}$/.test(u.color) ? u.color : '#888888' }))
+      const users = (m.users || []).map((u) => ({ id: String(u.id), name: String(u.name), doc: String(u.doc), position: String(u.position || ''), color: /^#[0-9a-f]{6}$/.test(u.color) ? u.color : '#888888' }))
       this.setState({ total: m.total, byDoc: m.by_doc, users })
+    } else if (m.t === 'cursor') {
+      if (m.doc === this.cur) this.setState({ users: this.state.users.map((u) => u.id === m.id ? { ...u, position: String(m.position || '') } : u) })
     }
   }
 
