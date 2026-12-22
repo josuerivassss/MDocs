@@ -24,6 +24,7 @@ import {
   FrameAnchorType,
   TableOfContents,
   Tab,
+  ExternalHyperlink,
   TabStopType
 } from 'docx'
 import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle, imgSpec, imgCap, capText, coverText } from './store.js'
@@ -115,6 +116,7 @@ const inl = (ts, st = {}) =>
     if (t.type === 'ins') return inl(t.tokens, { ...st, underline: {} })
     if (t.type === 'codespan') return [new TextRun({ text: dec(t.text), font: 'Consolas', ...st })]
     if (t.type === 'br') return [new TextRun({ break: 1 })]
+    if (t.type === 'link' && /^(https?:|mailto:)/i.test(t.href)) return [new ExternalHyperlink({ link: t.href, children: inl(t.tokens, { ...st, underline: {} }) })]
     if (t.tokens) return inl(t.tokens, st)
     return [new TextRun({ text: dec(t.text || t.raw || ''), ...st })]
   })
@@ -198,9 +200,9 @@ const blk = (t, lv = 0) => {
     })
   }
   if (t.type === 'table') {
-    const cell = (c, h, z) =>
+    const cell = (c, h, z, i) =>
       new TableCell({
-        children: [new Paragraph({ children: inl(c.tokens, h ? { bold: true, color: ST.tbHeadText.slice(1) } : {}) })],
+        children: [new Paragraph({ alignment: al[t.align?.[i]], children: inl(c.tokens, h ? { bold: true, color: ST.tbHeadText.slice(1) } : {}) })],
         margins: { top: ST.tbPad * 15, bottom: ST.tbPad * 15, left: 100, right: 100 },
         shading: h || z ? { type: ShadingType.CLEAR, fill: (h ? ST.tbHead : ST.tbZebra).slice(1) } : undefined
       })
@@ -209,8 +211,8 @@ const blk = (t, lv = 0) => {
         width: { size: 100, type: WidthType.PERCENTAGE },
         borders: bd(),
         rows: [
-          new TableRow({ tableHeader: true, children: t.header.map((c) => cell(c, true)) }),
-          ...t.rows.map((r, ri) => new TableRow({ children: r.map((c) => cell(c, false, ri % 2 === 1)) }))
+          new TableRow({ tableHeader: true, children: t.header.map((c, i) => cell(c, true, false, i)) }),
+          ...t.rows.map((r, ri) => new TableRow({ children: r.map((c, i) => cell(c, false, ri % 2 === 1, i)) }))
         ]
       }),
       new Paragraph('')

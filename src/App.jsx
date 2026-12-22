@@ -4,8 +4,10 @@ import { saveAs } from 'file-saver'
 import {
   Heading1, Heading2, Heading3, Bold, Italic, List, ListOrdered, Table, Code, Workflow, RectangleHorizontal, RectangleVertical,
   Image as ImageIcon, ListTree, FileText, FileCode, FileDown, Printer, Link2, Sun, Moon, Home as HomeIcon, Plus, Pencil, X,
-  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough, Variable, UserPlus, UserMinus, LayoutTemplate, FolderOpen, Download
+  Palette, BookOpen, Wifi, WifiOff, HardDrive, ZoomIn, ZoomOut, RotateCcw, Underline, Strikethrough, Variable, UserPlus, UserMinus, LayoutTemplate, FolderOpen, Download,
+  Search, MessageSquare, History, CircleHelp, SpellCheck, ListTree as OutlineIcon
 } from 'lucide-react'
+import { SearchPanel, Outline, MokaHelp, HistoryPanel, CommentsPanel, useVersionHistory, chooseFile, parseMarkdown, readSnapshot, validSnapshot, applySnapshot, encodePos, decodePos } from './DocumentTools.jsx'
 import { createWorkspace, newDoc, bind, useY, prepare, applyVars, FONTS, loadRooms, saveRooms, getUser, saveUser, NL, highlight, coverPos } from './store.js'
 import { TEMPLATES } from './templates.js'
 import { CoverPanel } from './Cover.jsx'
@@ -52,7 +54,8 @@ const useWheelZoom = (ref, set) => {
 
 const B = (i, t, on, big) => ({ i, t, on, big })
 
-function DocView({ S, notify }) {
+function DocView({ S, notify, users }) {
+  useVersionHistory(S)
   useY(S.text)
   useY(S.meta)
   useY(S.blocks)
@@ -63,6 +66,8 @@ function DocView({ S, notify }) {
   const [zp, setZp] = useState(1)
   const [panel, setPanel] = useState(null)
   const [tab, setTab] = useState('Inicio')
+  const [spell, setSpell] = useState(false)
+  const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 })
   const ta = useRef()
   const hl = useRef()
   const main = useRef()
@@ -110,6 +115,7 @@ function DocView({ S, notify }) {
         a: Y.createRelativePositionFromTypeIndex(S.text, t.selectionStart),
         b: Y.createRelativePositionFromTypeIndex(S.text, t.selectionEnd)
       }
+      S.rtc.setPosition(encodePos(S.text, t.selectionStart))
     }
     const remote = (e, tr) => {
       const t = ta.current
@@ -259,6 +265,29 @@ function DocView({ S, notify }) {
       S.blocks.insert(id, [{ ...bl[id], ...pos, mode: 'free' }])
     })
   }
+  const resizeCover = (id, { x, y, w, h, font }) => {
+    S.doc.transact(() => {
+      if (typeof id === 'string') {
+        S.meta.set('pos_' + id, { ...coverPos(m, id), x, y, w })
+        S.meta.set('sty_' + id, { ...(m['sty_' + id] || {}), size: +(font * 0.75).toFixed(1) })
+      } else if (bl[id]) {
+        S.blocks.delete(id, 1)
+        S.blocks.insert(id, [{ ...bl[id], x, y, w, ...(bl[id].kind === 'txt' ? { size: Math.round(font) } : { h }), mode: 'free' }])
+      }
+    })
+  }
+  const resizeImage = (src, { w, h }) => {
+    const pattern = /(!\[[^\]]*\]\(\s*<?)([^)\s>]+)(>?)([^)]*)\)/g
+    const matches = Array.from(md.matchAll(pattern)).filter((m) => m[2] === src)
+    if (matches.length !== 1) {
+      notify('No se pudo identificar una única imagen en el Markdown.', 'warn')
+      return
+    }
+    const m = matches[0]
+    const rest = m[4].replace(/\s*=\d*%?x\d*/g, '')
+    const replacement = m[1] + m[2] + m[3] + ' =' + w + 'x' + h + rest + ')'
+    setMd(md.slice(0, m.index) + replacement + md.slice(m.index + m[0].length))
+  }
 
   const drag = (e) => {
     if (e.buttons !== 1) return
@@ -267,6 +296,21 @@ function DocView({ S, notify }) {
   }
 
   const toggle = (p) => setPanel(panel === p ? null : p)
+  const goTo = (start, end = start) => {
+    const t = ta.current
+    if (!t) return
+    t.focus()
+    t.setSelectionRange(start, end)
+    const line = md.slice(0, start).split('\n').length - 1
+    const lineHeight = parseFloat(getComputedStyle(t).lineHeight) || 20 * ze
+    t.scrollTop = Math.max(0, line * lineHeight - t.clientHeight / 3)
+    hl.current.scrollTop = t.scrollTop
+  }
+  const collaborators = users.filter((u) => u.id !== S.rtc.cid && u.doc === S.id && u.position)
+    .map((u) => ({ ...u, index: decodePos(S, u.position) })).filter((u) => u.index !== undefined)
+  const saveFullTemplate = () => {
+    saveAs(new Blob([JSON.stringify({ format: 'mdocs-document-v1', ...readSnapshot(S) }, null, 2)], { type: 'application/json' }), fileSlug(rm) + '.mdocs.json')
+  }
 
   const model = {
     Archivo: [
@@ -288,7 +332,7 @@ function DocView({ S, notify }) {
           }
         ]
       ],
-      ['Estilo y portada', [B(LayoutTemplate, 'Guardar plantilla', exportTpl, 1), B(FolderOpen, 'Cargar plantilla', importTpl, 1)]]
+      ['Estilo y portada', [B(LayoutTemplate, 'Guardar plantilla', exportTpl, 1), B(FolderOpen, 'Cargar plantilla', importTpl, 1), B(Download, 'Plantilla completa', saveFullTemplate, 1)]]
     ],
     Inicio: [
       [
@@ -333,6 +377,11 @@ function DocView({ S, notify }) {
       ['Documento', [B(BookOpen, 'Portada', () => toggle('cover'), 1), B(Palette, 'Estilo y variables', () => toggle('style'), 1)]],
       ['Zoom editor', [{ node: <Zoom v={ze} set={setZe} /> }]],
       ['Zoom vista previa', [{ node: <Zoom v={zp} set={setZp} /> }]]
+    ],
+    Herramientas: [
+      ['Edición', [B(Search, 'Buscar y reemplazar', () => toggle('search'), 1), B(OutlineIcon, 'Encabezados', () => toggle('outline'), 1), B(SpellCheck, spell ? 'Ortografía activada' : 'Activar ortografía', () => setSpell(!spell), 1)]],
+      ['Colaboración', [B(History, 'Historial', () => toggle('history'), 1), B(MessageSquare, 'Comentarios', () => toggle('comments'), 1)]],
+      ['Ayuda y exportación', [B(CircleHelp, 'Ayuda MokaDSL', () => toggle('moka'), 1), B(Printer, 'PDF con texto', printPdf, 1)]]
     ]
   }
 
@@ -356,6 +405,15 @@ function DocView({ S, notify }) {
           <StylePanel S={S} st={st} vars={vars} />
         </Window>
       )}
+      {['search', 'outline', 'history', 'comments', 'moka'].includes(panel) && (
+        <Window title={{ search: 'Buscar y reemplazar', outline: 'Encabezados', history: 'Historial de versiones', comments: 'Comentarios', moka: 'Ayuda MokaDSL' }[panel]} w={420} onClose={() => setPanel(null)}>
+          {panel === 'search' && <SearchPanel md={md} setMd={setMd} goTo={goTo} />}
+          {panel === 'outline' && <Outline md={md} goTo={goTo} />}
+          {panel === 'history' && <HistoryPanel S={S} notify={notify} />}
+          {panel === 'comments' && <CommentsPanel S={S} goTo={goTo} notify={notify} selection={() => ta.current && ({ start: ta.current.selectionStart, end: ta.current.selectionEnd })} />}
+          {panel === 'moka' && <MokaHelp insert={(example) => wrap('\n```moka\n', '\n```\n', example)} />}
+        </Window>
+      )}
       <Ribbon model={model} tab={tab} setTab={setTab} />
       <div className="main" ref={main}>
         <section className="left" style={{ width: `calc(${split}% - 4px)` }}>
@@ -363,12 +421,18 @@ function DocView({ S, notify }) {
             <span>Editor Markdown</span>
             <Zoom v={ze} set={setZe} />
           </div>
+          {!!collaborators.length && <div className="collab-positions" aria-label="Posiciones de colaboradores">
+            {collaborators.map((u) => <button key={u.id} style={{ borderColor: u.color }} onClick={() => goTo(u.index)}>
+              {u.name} · línea {md.slice(0, u.index).split('\n').length}
+            </button>)}
+          </div>}
           <div className="ed-wrap" ref={edRef}>
             <pre ref={hl} className="hl" aria-hidden="true" style={{ fontSize: 14 * ze + 'px' }} dangerouslySetInnerHTML={{ __html: highlight(md) }} />
             <textarea
               ref={ta}
               className="editor"
-              spellCheck={false}
+              spellCheck={spell}
+              lang="es"
               style={{ fontSize: 14 * ze + 'px' }}
               value={md}
               onChange={(e) => setMd(e.target.value)}
@@ -384,10 +448,11 @@ function DocView({ S, notify }) {
         <section className="right">
           <div className="pane-bar">
             <span>Vista previa</span>
+            <span className="page-indicator">Página {pageInfo.current} de {pageInfo.total}</span>
             <Zoom v={zp} set={setZp} />
           </div>
           <div className="pv-scroll" ref={pvRef}>
-            <Preview md={pre.md} m={rm} bl={bl} st={rst} zoom={zp} onMove={moveCover} />
+            <Preview md={pre.md} m={rm} bl={bl} st={rst} zoom={zp} onMove={moveCover} onResize={resizeCover} onPageChange={setPageInfo} onImageResize={resizeImage} />
           </div>
         </section>
       </div>
@@ -470,6 +535,32 @@ function Room({ room, keyStr, user, notify, theme, setTheme }) {
   }
   const share = () => navigator.clipboard.writeText(location.href).then(() => notify('Enlace copiado al portapapeles'))
   const docName = (d) => (W.docs.has(d) ? String(W.docs.get(d).get('name')) : '')
+  const importDocument = async () => {
+    const file = await chooseFile('.md,.markdown,.json,text/markdown,application/json')
+    if (!file) return
+    try {
+      if (file.size > 2_000_000) throw new Error('El archivo supera el límite de 2 MB.')
+      const content = await file.text()
+      const name = file.name.replace(/\.(md|markdown|json)$/i, '').replace(/\.mdocs$/i, '').slice(0, 60) || 'Documento importado'
+      if (/\.json$/i.test(file.name)) {
+        const data = JSON.parse(content)
+        if (data.format !== 'mdocs-document-v1' || !validSnapshot(data)) throw new Error('Plantilla completa no compatible.')
+        const id = newDoc(W, name, '')
+        applySnapshot(bind(W, id), { ...data, name })
+        setActive(id)
+      } else {
+        const data = parseMarkdown(content)
+        const id = newDoc(W, name, data.md)
+        const s = bind(W, id)
+        W.doc.transact(() => {
+          for (const [k, v] of Object.entries(data.meta)) s.meta.set(k, v)
+          for (const [k, v] of Object.entries(data.vars)) s.vars.set(k, v)
+        })
+        setActive(id)
+      }
+      notify('Documento importado', 'success')
+    } catch (e) { notify(e.message || 'No se pudo importar el documento', 'warn') }
+  }
 
   return (
     <div className="app">
@@ -517,8 +608,9 @@ function Room({ room, keyStr, user, notify, theme, setTheme }) {
         <button title="Nuevo documento" onClick={() => setActive(newDoc(W, 'Documento ' + (ids.length + 1), TEMPLATES.TUTORIAL))}>
           <Plus size={14} />
         </button>
+        <button title="Importar Markdown o plantilla completa" onClick={importDocument}><FolderOpen size={14} /> Importar</button>
       </nav>
-      {S ? <DocView key={id} S={S} notify={notify} /> : <div className="loader"><span className="spin big" /> Cargando documento…</div>}
+      {S ? <DocView key={id} S={S} notify={notify} users={net.users} /> : <div className="loader"><span className="spin big" /> Cargando documento…</div>}
     </div>
   )
 }

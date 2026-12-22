@@ -2,7 +2,7 @@ import { useState } from 'react'
 import * as Y from 'yjs'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { saveAs } from 'file-saver'
-import { Plus, Link2, LogIn, Trash2 } from 'lucide-react'
+import { Plus, Link2, LogIn, Trash2, Pencil } from 'lucide-react'
 import { rid, loadRooms, saveRooms } from './store.js'
 import { deleteRemote } from './sync.js'
 import { ask } from './Dialog.jsx'
@@ -34,6 +34,10 @@ export default function Home({ notify }) {
   const share = (r) =>
     navigator.clipboard.writeText(`${location.origin}${location.pathname}#sala=${r.room}&clave=${r.key}`).then(() => notify('Enlace copiado al portapapeles'))
   const remove = (r) => update(rooms.filter((x) => x.room !== r.room))
+  const rename = async (r) => {
+    const value = await ask({ title: 'Renombrar sala', text: 'Nombre en tu lista de salas', input: true, value: r.name })
+    if (value?.trim()) update(rooms.map((x) => x.room === r.room ? { ...x, name: value.trim().slice(0, 40) } : x))
+  }
   const del = async (r) => {
     if (!r.owner) {
       if (await ask({ title: 'Quitar de mi lista', text: 'La sala no se borra para los demás.', ok: 'Quitar' })) remove(r)
@@ -85,6 +89,7 @@ export default function Home({ notify }) {
           <button title="Compartir enlace" onClick={() => share(r)}>
             <Link2 size={14} /> Compartir
           </button>
+          <button title="Renombrar en mi lista" onClick={() => rename(r)}><Pencil size={14} /></button>
           <button title={r.owner ? 'Eliminar sala' : 'Quitar de mi lista'} onClick={() => del(r)}>
             <Trash2 size={14} />
           </button>
