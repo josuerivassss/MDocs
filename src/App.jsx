@@ -76,6 +76,8 @@ function DocView({ S, notify, users }) {
     setBusy(label)
     try {
       await fn()
+    } catch (e) {
+      notify(e.message || 'No se pudo completar la operación', 'warn')
     } finally {
       setBusy('')
     }
