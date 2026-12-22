@@ -29,6 +29,7 @@ import {
 } from 'docx'
 import { splitSections, safeImg, cleanStyle, styleVars, coverPos, blockPos, parseGrid, coverStyle, imgSpec, imgCap, capText, coverText } from './store.js'
 import { loadImage, fitImage, dataUrl } from './remoteImages.js'
+import { prepareExportImages } from './ExportImages.jsx'
 import { cache, keyOf, isDiagram, ensure, svgToPng } from './diagrams.js'
 
 let ST = cleanStyle({})
@@ -296,15 +297,8 @@ export async function exportDocx(md, m, bl, st, ctx = {}) {
     }
   }
   marked.walkTokens(marked.lexer(md || ''), collect)
-  REMOTE = new Map()
+  REMOTE = await prepareExportImages(Array.from(urls), ctx)
   let missing = 0
-  await Promise.all(
-    Array.from(urls).map(async (u) => {
-      const r = await loadImage(u, ctx.room, ctx.key)
-      if (r) REMOTE.set(u, r)
-      else missing++
-    })
-  )
   const found = new Map()
   marked.walkTokens(marked.lexer(md || ''), (t) => {
     if (t.type === 'code' && isDiagram(t.lang)) found.set(keyOf(t.lang, t.text), [t.lang, t.text])

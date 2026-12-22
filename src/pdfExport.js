@@ -1,11 +1,11 @@
 import { toJpeg } from 'html-to-image'
-import { loadImage, dataUrl } from './remoteImages.js'
-
-const PLACE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+import { dataUrl } from './remoteImages.js'
+import { prepareExportImages } from './ExportImages.jsx'
 
 export async function exportPdf(root, name, ctx = {}, progress = () => {}) {
   const sheets = Array.from(root.querySelectorAll('.sheet'))
   if (!sheets.length) throw new Error('No hay hojas para exportar')
+  const images = await prepareExportImages(Array.from(root.querySelectorAll('img')).map((im) => im.getAttribute('src')), ctx)
   const { jsPDF } = await import('jspdf')
   const holder = document.createElement('div')
   holder.className = 'capture'
@@ -22,19 +22,14 @@ export async function exportPdf(root, name, ctx = {}, progress = () => {}) {
       const node = sheets[i].cloneNode(true)
       holder.appendChild(node)
       const land = node.classList.contains('land')
-      await Promise.all(
-        Array.from(node.querySelectorAll('img')).map(async (im) => {
-          const src = im.getAttribute('src') || ''
-          if (src.startsWith('data:')) return
-          const r = src.startsWith('https://') ? await loadImage(src, ctx.room, ctx.key) : null
-          if (r) im.setAttribute('src', dataUrl(r))
-          else {
-            im.setAttribute('src', PLACE)
-            missing++
-          }
-        })
-      )
-      const jpg = await toJpeg(node, { pixelRatio: 2, quality: 0.92, backgroundColor: '#ffffff', skipFonts: true, cacheBust: false, imagePlaceholder: PLACE })
+      for (const im of node.querySelectorAll('img')) {
+        const image = images.get(im.getAttribute('src') || '')
+        if (image) {
+          im.setAttribute('src', dataUrl(image))
+          await im.decode()
+        }
+      }
+      const jpg = await toJpeg(node, { pixelRatio: 2, quality: 0.92, backgroundColor: '#ffffff', skipFonts: true, cacheBust: false })
       const orientation = land ? 'landscape' : 'portrait'
       if (!pdf) pdf = new jsPDF({ unit: 'in', format: [8.5, 11], orientation, compress: true })
       else pdf.addPage([8.5, 11], orientation)
