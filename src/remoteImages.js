@@ -28,7 +28,19 @@ async function viaApi(url, room, key) {
 
 async function normalize(blob) {
   if (!OK.includes(blob.type) || blob.size > MAX) throw new Error('formato')
-  const bmp = await createImageBitmap(blob)
+  let bmp
+  try {
+    bmp = await createImageBitmap(blob)
+  } catch {
+    const url = URL.createObjectURL(blob)
+    try {
+      bmp = new Image()
+      bmp.src = url
+      await bmp.decode()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
   const w = bmp.width
   const h = bmp.height
   let out = blob
@@ -41,7 +53,8 @@ async function normalize(blob) {
     out = await new Promise((ok) => c.toBlob(ok, 'image/png'))
     type = 'png'
   }
-  bmp.close()
+  bmp.close?.()
+  if (!out) throw new Error('imagen')
   return { data: new Uint8Array(await out.arrayBuffer()), type, w, h }
 }
 
@@ -86,4 +99,10 @@ export function dataUrl(im) {
   let s = ''
   for (let i = 0; i < im.data.length; i += 8192) s += String.fromCharCode(...im.data.subarray(i, i + 8192))
   return 'data:image/' + (im.type === 'jpg' ? 'jpeg' : im.type) + ';base64,' + btoa(s)
+}
+
+export async function provideImage(src, file) {
+  const image = await normalize(file)
+  cache.set(src, Promise.resolve(image))
+  return image
 }
